@@ -169,9 +169,10 @@ deferred_auth_handler(const char *argv[], const char *envp[])
    */
 
   /* do mighty complicated work that will really take time here... */
-  void *handle;
+  void *handle = NULL;
   char *error;
   char *err_msg = NULL;
+  ArgsAuthValidatorV3* go_args = NULL;
 
   // Load the Golang c-shared lib
   // dlopen is needed here, otherwise Go runtime wont respect alredy set signal handlers
@@ -192,7 +193,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   }
 
   // Allocate the struct needed to store AuthValidator args
-  ArgsAuthValidatorV3* go_args = (ArgsAuthValidatorV3 *) calloc(1, sizeof(ArgsAuthValidatorV3));
+  go_args = (ArgsAuthValidatorV3 *) calloc(1, sizeof(ArgsAuthValidatorV3));
   if(!go_args)
   {
     err_msg = "Error allocating ArgsAuthValidatorV3 struct";
