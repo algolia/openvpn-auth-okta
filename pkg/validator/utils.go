@@ -127,7 +127,7 @@ func removeComments(s []string) []string {
 	var r []string
 	reg, _ := regexp.Compile(`^[[:blank:]]*#`)
 	for _, str := range s {
-		if match := reg.MatchString(`^[[:blank:]]*#`); !match {
+		if match := reg.MatchString(str); !match {
 			r = append(r, str)
 		}
 	}
