@@ -10,10 +10,14 @@
 
 package validator
 
+import "gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
+
 const (
 	// used in TestWriteControlFile
 	controlFile  string = "../../testing/fixtures/validator/control_file"
-	oktaEndpoint string = "https://example.oktapreview.com"
+	testTLSPort  string = "2447"
+	oktaEndpoint string = "https://" + OAtest.TLSHost + ":" + testTLSPort
+	duoEndpoint  string = "https://" + OAtest.TLSHost + ":" + testTLSPort
 	token        string = "12345"
 )
 

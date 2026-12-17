@@ -11,99 +11,98 @@
 package validator
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 	_ "unsafe"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
+	"gopkg.in/h2non/gock.v1"
 )
 
-//go:linkname getDuoPool gopkg.in/algolia/openvpn-auth-okta.v2/pkg/duoAuthApi.(*DuoAuthApi).getPool
+//go:linkname getDuoPool gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi.(*DuoAuthApi).getPool
 func getDuoPool(*duoAuthApi.DuoAuthApi) *http.Client
 
-/*
+type duoRequest struct {
+	method           string
+	path             string
+	httpStatus       int
+	jsonResponseFile string
+}
+
+type testDuoAuthenticate struct {
+	testName    string
+	userTrusted bool
+	requests    []duoRequest
+	ret         bool
+	errMsg      string
+}
+
 func TestDuoAuthenticate(t *testing.T) {
 	defer gock.Off()
-	//gock.Observe(gock.DumpRequest)
-	tests := []testAuthenticate{
+	OAtest.StartTestHttpsServer(t, testTLSPort)
+
+	tests := []testDuoAuthenticate{
 		{
 			"Untrusted user - false",
-			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			nil,
 			false,
-			"User not trusted",
+			"user not trusted",
 		},
-
 		{
 			"Valid user - true",
-			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
-			[]authRequest{
-				{
-					"/api/v1/authn",
-					map[string]string{
-						"username": fmt.Sprintf("%s@example.com", setupEnv["username"]),
-						"password": setupEnv["password"],
-					},
-					http.StatusOK,
-					"preauth_success_without_mfa.json",
-				},
+			[]duoRequest{
+				{http.MethodGet, "/auth/v2/check", http.StatusOK, "check_success.json"},
+				{http.MethodPost, "/auth/v2/preauth", http.StatusOK, "preauth_1_push_device.json"},
+				{http.MethodPost, "/auth/v2/auth", http.StatusOK, "auth_allow.json"},
 			},
 			true,
 			"",
 		},
-
 		{
-			"Invalid user - true",
-			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid-okta.cfg",
+			"Invalid user - false",
 			true,
-			[]authRequest{
-				{
-					"/api/v1/authn",
-					map[string]string{
-						"username": fmt.Sprintf("%s@example.com", setupEnv["username"]),
-						"password": setupEnv["password"],
-					},
-					http.StatusUnauthorized,
-					"preauth_invalid_token.json",
-				},
+			[]duoRequest{
+				{http.MethodGet, "/auth/v2/check", http.StatusOK, "check_success.json"},
+				{http.MethodPost, "/auth/v2/preauth", http.StatusOK, "preauth_1_push_device.json"},
+				{http.MethodPost, "/auth/v2/auth", http.StatusOK, "auth_deny.json"},
 			},
 			false,
-			"Authentication failed",
+			"authentication failed",
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
 			gock.Clean()
+			gock.CleanUnmatchedRequest()
 			gock.Flush()
 
 			for _, req := range test.requests {
-				responseFile := fmt.Sprintf("../../testing/fixtures/oktaApi/%s", req.jsonResponseFile)
-				l := gock.New(oktaEndpoint)
-				l = l.Post(req.path).
-					MatchHeader("Authorization", fmt.Sprintf("SSWS %s", token)).
-					MatchHeader("X-Forwarded-For", setupEnv["untrusted_ip"]).
-					MatchType("json").
-					JSON(req.payload)
-				l.Reply(req.httpStatus).
-					File(responseFile)
+				responseFile := fmt.Sprintf("../../testing/fixtures/duoApi/%s", req.jsonResponseFile)
+				l := gock.New(duoEndpoint)
+				if req.method == http.MethodGet {
+					l = l.Get(req.path)
+				} else {
+					l = l.Post(req.path)
+				}
+				l.Reply(req.httpStatus).File(responseFile)
 			}
 
 			setEnv(setupEnv)
 			v := New()
-			v.configFile = test.cfgFile
-			v.pinsetFile = test.pinsetFile
+			v.configFile = "../../testing/fixtures/validator/valid-duo.ini"
+			v.pinsetFile = "../../testing/fixtures/validator/valid-duo.cfg"
 			ret := v.Setup(true, nil, nil)
 			unsetEnv(setupEnv)
-			assert.True(t, ret)
+			require.True(t, ret)
 			v.usernameTrusted = test.userTrusted
-			v.api.GetApiConfig().MFARequired = false
-			gock.InterceptClient(getOktaPool(v.api.(*oktaAuthApi.OktaAuthApi)))
+			gock.InterceptClient(getDuoPool(v.api.(*duoAuthApi.DuoAuthApi)))
 			gock.DisableNetworking()
 			err := v.Authenticate()
 			assert.Equal(t, test.ret, v.isUserValid)
@@ -117,49 +116,46 @@ func TestDuoAuthenticate(t *testing.T) {
 		})
 	}
 }
-*/
 
 func TestDuoSetup(t *testing.T) {
-	/*
-		New version: TODO
-		tests := []testSetup{
-			{
-				"Duo - Invalid url in config file / deferred - false",
-				"../../testing/fixtures/validator/invalid_duo_url.ini",
-				"../../testing/fixtures/validator/valid-duo.cfg",
-				true,
-				setupEnv,
-				nil,
-				false,
-			},
-			{
-				"Duo - Valid config file / valid env / deferred - true",
-				"../../testing/fixtures/validator/valid-duo.ini",
-				"../../testing/fixtures/validator/valid-duo.cfg",
-				true,
-				setupEnv,
-				nil,
-				true,
-			},
-			{
-				"Duo - Valid config file / valid env / via-env - true",
-				"../../testing/fixtures/validator/valid-duo.ini",
-				"../../testing/fixtures/validator/valid-duo.cfg",
-				false,
-				setupEnv,
-				nil,
-				true,
-			},
-			{
-				"Duo - Valid config file / valid via-file / via-env - true",
-				"../../testing/fixtures/validator/valid-duo.ini",
-				"../../testing/fixtures/validator/valid-duo.cfg",
-				false,
-				nil,
-				[]string{"../../testing/fixtures/validator/valid_viafile.cfg"},
-				true,
-			},
-		}
-		testSetups(tests, t)
-	*/
+	OAtest.StartTestHttpsServer(t, testTLSPort)
+	tests := []testSetup{
+		{
+			"Duo - Invalid url in config file / deferred - false",
+			"../../testing/fixtures/validator/invalid_duo_url.ini",
+			"../../testing/fixtures/validator/valid-duo.cfg",
+			true,
+			setupEnv,
+			nil,
+			false,
+		},
+		{
+			"Duo - Valid config file / valid env / deferred - true",
+			"../../testing/fixtures/validator/valid-duo.ini",
+			"../../testing/fixtures/validator/valid-duo.cfg",
+			true,
+			setupEnv,
+			nil,
+			true,
+		},
+		{
+			"Duo - Valid config file / valid env / via-env - true",
+			"../../testing/fixtures/validator/valid-duo.ini",
+			"../../testing/fixtures/validator/valid-duo.cfg",
+			false,
+			setupEnv,
+			nil,
+			true,
+		},
+		{
+			"Duo - Valid config file / valid via-file / via-env - true",
+			"../../testing/fixtures/validator/valid-duo.ini",
+			"../../testing/fixtures/validator/valid-duo.cfg",
+			false,
+			nil,
+			[]string{"../../testing/fixtures/validator/valid_viafile.cfg"},
+			true,
+		},
+	}
+	testSetups(tests, t)
 }

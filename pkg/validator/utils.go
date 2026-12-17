@@ -29,18 +29,27 @@ const passcodeLen int = 6
 // Parse the password looking for an TOTP
 func (validator *OpenVPNValidator) parsePassword() {
 	log.Trace().Msg("validator.parsePassword()")
+	separator := validator.api.GetApiConfig().PasscodeSeparator
 	// If the password provided by the user is longer than a OTP (6 cars)
 	// and the last 6 caracters are digits
 	// then extract the user password (first) and the OTP
 	userConfig := validator.api.GetUserConfig()
-	if len(userConfig.Password) > passcodeLen {
-		last := userConfig.Password[len(userConfig.Password)-passcodeLen:]
-		if _, err := strconv.Atoi(last); err == nil {
-			userConfig.Passcode = last
-			userConfig.Password = userConfig.Password[:len(userConfig.Password)-passcodeLen]
+
+	r, _ := regexp.Compile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
+	idx := r.FindStringIndex(userConfig.Password)
+
+	if idx != nil {
+		if len(separator) == 1 && idx[0]-1 > 0 && userConfig.Password[idx[0]-1] == separator[0] {
+			userConfig.Passcode = userConfig.Password[idx[0]:]
+			userConfig.Password = userConfig.Password[0 : idx[0]-1]
+		} else if len(separator) == 0 {
+			userConfig.Passcode = userConfig.Password[idx[0]:]
+			userConfig.Password = userConfig.Password[0:idx[0]]
 		} else {
 			log.Debug().Msgf("no TOTP found in password")
 		}
+	} else {
+		log.Debug().Msgf("no TOTP found in password")
 	}
 }
 
@@ -48,7 +57,7 @@ func (validator *OpenVPNValidator) parsePassword() {
 func (validator *OpenVPNValidator) checkControlFilePerm() error {
 	log.Trace().Msg("validator.checkControlFilePerm()")
 	if validator.controlFile == "" {
-		return errors.New("Unknow control file")
+		return errors.New("unknown control file")
 	}
 
 	if !checkNotWritable(validator.controlFile) {
@@ -130,7 +139,7 @@ func (validator *OpenVPNValidator) setLogUser() {
 	log.DefaultLogger.Writer.(*log.ConsoleWriter).Formatter = func(w io.Writer, a *log.FormatterArgs) (int, error) {
 		return fmt.Fprintf(
 			w,
-			"%s [okta-auth-validator:%s](%s): [%s] %s\n",
+			"%s [auth-validator:%s](%s): [%s] %s\n",
 			a.Time,
 			validator.sessionId,
 			strings.ToUpper(a.Level),
@@ -150,7 +159,7 @@ func (validator *OpenVPNValidator) initLogFormatter(level log.Level) {
 			Formatter: func(w io.Writer, a *log.FormatterArgs) (int, error) {
 				return fmt.Fprintf(
 					w,
-					"%s [okta-auth-validator:%s](%s): %s\n",
+					"%s [auth-validator:%s](%s): %s\n",
 					a.Time,
 					validator.sessionId,
 					strings.ToUpper(a.Level),

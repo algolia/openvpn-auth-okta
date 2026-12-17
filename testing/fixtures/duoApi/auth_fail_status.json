@@ -1,0 +1,7 @@
+{
+  "stat": "FAIL",
+  "response": {
+    "result": "deny",
+    "status_msg": "Invalid passcode."
+  }
+}

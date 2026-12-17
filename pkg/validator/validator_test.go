@@ -63,3 +63,21 @@ func TestWriteControlFile(t *testing.T) {
 		})
 	}
 }
+
+func testSetups(tests []testSetup, t *testing.T) {
+	t.Helper()
+	_, _ = os.Create(controlFile)
+	defer func() { _ = os.Remove(controlFile) }()
+
+	for _, test := range tests {
+		t.Run(test.testName, func(t *testing.T) {
+			setEnv(test.env)
+			v := New("INFO")
+			v.configFile = test.cfgFile
+			v.pinsetFile = test.pinsetFile
+			ret := v.Setup(test.deferred, test.args, nil)
+			unsetEnv(test.env)
+			assert.Equal(t, test.ret, ret)
+		})
+	}
+}

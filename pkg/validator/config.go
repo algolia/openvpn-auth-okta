@@ -16,20 +16,25 @@ import (
 	"strings"
 
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 	"gopkg.in/ini.v1"
 
 	"github.com/phuslu/log"
 )
 
 var (
-	cfgDefaultPaths = [5]string{
+	cfgDefaultPaths = [7]string{
+		"/etc/auth-validator/api.ini",
 		"/etc/okta-auth-validator/api.ini",
 		"/etc/openvpn/okta_openvpn.ini",
 		"/etc/okta_openvpn.ini",
 		"api.ini",
 		"okta_openvpn.ini",
+		"auth-validator.ini",
 	}
-	pinsetDefaultPaths = [5]string{
+	pinsetDefaultPaths = [6]string{
+		"/etc/auth-validator/pinset.cfg",
 		"/etc/okta-auth-validator/pinset.cfg",
 		"/etc/openvpn/okta_pinset.cfg",
 		"/etc/okta_pinset.cfg",
@@ -90,21 +95,19 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			log.Error().Msgf("Unsupported MFA provider %s in \"%s\"",
 				apiConfig.Provider,
 				cfgFile)
-			return errors.New("Unsupported MFA provider")
+			return errors.New("unsupported MFA provider")
 		}
 
 		switch apiConfig.Provider {
 		case "Okta":
-			validator.api = &OktaAuthApi{
-				ApiConfig:  apiConfig,
-				UserConfig: &authApi.APIUserConfig{},
-			}
+			oktaApi := oktaAuthApi.New()
+			oktaApi.ApiConfig = apiConfig
+			validator.api = oktaApi
 
 		case "Duo":
-			validator.api = &DuoAuthApi{
-				ApiConfig:  apiConfig,
-				UserConfig: &authApi.APIUserConfig{},
-			}
+			duoApi := duoAuthApi.New()
+			duoApi.ApiConfig = apiConfig
+			validator.api = duoApi
 		}
 
 		if err = validator.api.ParseConfig(cfg); err != nil {
@@ -121,14 +124,19 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 		if apiConfig.Url == "" {
 			log.Error().Msgf("Missing Url parameter in \"%s\"",
 				cfgFile)
-			return errors.New("Missing param Url")
+			return errors.New("missing param Url")
+		}
+		if len(apiConfig.PasscodeSeparator) > 1 {
+			log.Error().Msgf("Invalid passcode separator in \"%s\", it should be empty or 1 character long",
+				cfgFile)
+			return errors.New("invalid passcode separator")
 		}
 
 		validator.configFile = cfgFile
 		return nil
 	}
 	log.Error().Msgf("No ini file found in %v", cfgPaths)
-	return errors.New("No ini file found")
+	return errors.New("no ini file found")
 }
 
 // Read all allowed pubkey fingerprints for the API server from pinset file
@@ -167,5 +175,5 @@ func (validator *OpenVPNValidator) loadPinset() error {
 		validator.pinsetFile = pinsetFile
 		return nil
 	}
-	return errors.New("No pinset file found")
+	return errors.New("no pinset file found")
 }

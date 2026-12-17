@@ -19,6 +19,64 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+type testParse struct {
+	testName         string
+	password         string
+	separator        string
+	expectedPassword string
+	expectedPasscode string
+}
+
+func TestParsePassword(t *testing.T) {
+	tests := []testParse{
+		{
+			"TOTP - empty separator",
+			"toto0123456",
+			"",
+			"toto0",
+			"123456",
+		},
+		{
+			"TOTP - non empty separator",
+			"toto0|123456",
+			"|",
+			"toto0",
+			"123456",
+		},
+		{
+			"no TOTP - too short",
+			"toto12345",
+			"",
+			"toto12345",
+			"",
+		},
+		{
+			"no TOTP - non empty separator",
+			"toto12345",
+			"|",
+			"toto12345",
+			"",
+		},
+		{
+			"no TOTP - misplaced non empty separator",
+			"tot|o123456",
+			"|",
+			"tot|o123456",
+			"",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.testName, func(t *testing.T) {
+			v := New()
+			v.api.GetApiConfig().PasscodeSeparator = test.separator
+			v.api.GetUserConfig().Password = test.password
+			v.parsePassword()
+			assert.Equal(t, test.expectedPassword, v.api.GetUserConfig().Password)
+			assert.Equal(t, test.expectedPasscode, v.api.GetUserConfig().Passcode)
+		})
+	}
+}
+
 type usernameTest struct {
 	testName string
 	username string
@@ -79,7 +137,7 @@ func TestCheckControlFilePerm(t *testing.T) {
 			"Test empty control file path - failure",
 			"",
 			0600,
-			"Unknow control file",
+			"unknown control file",
 		},
 		{
 			"Test valid control file permissions - success",

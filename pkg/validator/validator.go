@@ -39,7 +39,7 @@ type OpenVPNValidator struct {
 // if no args is provided LogLevel will be INFO
 // if a arg is provided and in ["TRACE","DEBUG","INFO","WARN","WARNING","ERROR"] use it as LogLevel
 func New(args ...string) *OpenVPNValidator {
-	//api := oktaAuthApi.New()
+	api := oktaAuthApi.New()
 	luuid := uuid.NewString()
 	defaultLevel := "INFO"
 	if len(args) > 0 {
@@ -53,7 +53,7 @@ func New(args ...string) *OpenVPNValidator {
 		controlFile:     "",
 		configFile:      "",
 		sessionId:       luuid,
-		api:             nil,
+		api:             api,
 	}
 	v.initLogFormatter(log.ParseLevel(defaultLevel))
 	return v
@@ -112,7 +112,7 @@ func (validator *OpenVPNValidator) Setup(deferred bool, args []string, pluginEnv
 	}
 	validator.parsePassword()
 	if err := validator.api.Setup(); err != nil {
-		log.Error().Msg("Initpool failure")
+		log.Error().Msgf("%s Setup failure", validator.api.GetApiConfig().Provider)
 		return false
 	}
 	validator.setLogUser()
@@ -124,11 +124,11 @@ func (validator *OpenVPNValidator) Authenticate() error {
 	log.Trace().Msg("validator.Authenticate()")
 	if !validator.usernameTrusted {
 		log.Warn().Msgf("is not trusted - failing")
-		return errors.New("User not trusted")
+		return errors.New("user not trusted")
 	}
 
 	if err := validator.api.Auth(); err != nil {
-		return errors.New("Authentication failed")
+		return errors.New("authentication failed")
 	}
 
 	validator.isUserValid = true

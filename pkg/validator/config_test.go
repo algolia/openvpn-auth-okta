@@ -16,7 +16,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 )
 
@@ -26,29 +25,6 @@ type testCfgFile struct {
 	path     string
 	link     string
 	errMsg   string
-}
-
-func TestParsePassword(t *testing.T) {
-	t.Run("Parse password with passcode", func(t *testing.T) {
-		setEnv(setupEnv)
-		v := New()
-		v.api = &OktaAuthApi{
-			ApiConfig: &authApi.APIConfig{
-				Provider:            "",
-				AllowUntrustedUsers: false,
-				MFARequired:         false,
-				TOTPFallbackToPush:  false,
-			},
-			UserConfig: &authApi.APIUserConfig{},
-		}
-		_ = v.loadEnvVars(nil)
-		userCfg := v.api.GetUserConfig()
-		userCfg.Password = "password123456"
-		unsetEnv(setupEnv)
-		v.parsePassword()
-		assert.Equal(t, "password", userCfg.Password)
-		assert.Equal(t, "123456", userCfg.Passcode)
-	})
 }
 
 func TestReadConfigFile(t *testing.T) {
@@ -69,19 +45,19 @@ func TestReadConfigFile(t *testing.T) {
 			"Invalid config file - failure",
 			"../../testing/fixtures/validator/invalid.ini",
 			"",
-			"Unsupported MFA provider",
+			"unsupported MFA provider",
 		},
 		{
 			"Invalid config file - missing url - failure",
 			"../../testing/fixtures/validator/invalid4.ini",
 			"",
-			"Missing param Url",
+			"missing param Url",
 		},
 		{
 			"Invalid config file - missing Okta token - failure",
 			"../../testing/fixtures/validator/invalid5.ini",
 			"",
-			"Missing param Okta Token",
+			"missing param Okta Token",
 		},
 		{
 			"Invalid config file - invalid general config type - failure",
@@ -105,7 +81,7 @@ func TestReadConfigFile(t *testing.T) {
 			"Invalid config file - missing Duo param - failure",
 			"../../testing/fixtures/validator/invalid9.ini",
 			"",
-			"Missing param iKey or sKey",
+			"missing param iKey or sKey",
 		},
 		{
 			"Invalid config file - missing delimiter - failure",
@@ -117,19 +93,25 @@ func TestReadConfigFile(t *testing.T) {
 			"Invalid config file - invalid provider - failure",
 			"../../testing/fixtures/validator/invalid3.ini",
 			"",
-			"Unsupported MFA provider",
+			"unsupported MFA provider",
+		},
+		{
+			"Invalid config file - invalid passcode separator - failure",
+			"../../testing/fixtures/validator/invalid_separator.ini",
+			"",
+			"invalid passcode separator",
 		},
 		{
 			"Missing config file - failure",
 			"MISSING",
 			"",
-			"No ini file found",
+			"no ini file found",
 		},
 		{
 			"Config file is a dir - failure",
 			"../../testing/fixtures/validator/",
 			"",
-			"No ini file found",
+			"no ini file found",
 		},
 	}
 
@@ -159,27 +141,27 @@ func TestLoadPinset(t *testing.T) {
 	tests := []testCfgFile{
 		{
 			"Valid pinset file - success",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			"",
 			"",
 		},
 		{
 			"Valid pinset link - success",
 			"",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			"",
 		},
 		{
 			"Missing pinset file - failure",
 			"MISSING",
 			"",
-			"No pinset file found",
+			"no pinset file found",
 		},
 		{
 			"Pinset file is a dir - failure",
 			"../../testing/fixtures/validator/",
 			"",
-			"No pinset file found",
+			"no pinset file found",
 		},
 	}
 

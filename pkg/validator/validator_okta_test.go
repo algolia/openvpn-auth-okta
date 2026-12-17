@@ -18,6 +18,8 @@ import (
 	_ "unsafe"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 	"gopkg.in/h2non/gock.v1"
 )
@@ -27,22 +29,23 @@ func getOktaPool(*oktaAuthApi.OktaAuthApi) *http.Client
 
 func TestOktaAuthenticate(t *testing.T) {
 	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 	//gock.Observe(gock.DumpRequest)
 	tests := []testAuthenticate{
 		{
 			"Untrusted user - false",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			nil,
 			false,
-			"User not trusted",
+			"user not trusted",
 		},
 
 		{
 			"Valid user - true",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			[]authRequest{
 				{
@@ -62,7 +65,7 @@ func TestOktaAuthenticate(t *testing.T) {
 		{
 			"Invalid user - true",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			[]authRequest{
 				{
@@ -76,7 +79,7 @@ func TestOktaAuthenticate(t *testing.T) {
 				},
 			},
 			false,
-			"Authentication failed",
+			"authentication failed",
 		},
 	}
 
@@ -86,7 +89,7 @@ func TestOktaAuthenticate(t *testing.T) {
 			gock.Flush()
 
 			for _, req := range test.requests {
-				reqponseFile := fmt.Sprintf("../../testing/fixtures/oktaApi/%s", req.jsonResponseFile)
+				responseFile := fmt.Sprintf("../../testing/fixtures/oktaApi/%s", req.jsonResponseFile)
 				l := gock.New(oktaEndpoint)
 				l = l.Post(req.path).
 					MatchHeader("Authorization", fmt.Sprintf("SSWS %s", token)).
@@ -94,7 +97,7 @@ func TestOktaAuthenticate(t *testing.T) {
 					MatchType("json").
 					JSON(req.payload)
 				l.Reply(req.httpStatus).
-					File(reqponseFile)
+					File(responseFile)
 			}
 
 			setEnv(setupEnv)
@@ -103,7 +106,7 @@ func TestOktaAuthenticate(t *testing.T) {
 			v.pinsetFile = test.pinsetFile
 			ret := v.Setup(true, nil, nil)
 			unsetEnv(setupEnv)
-			assert.True(t, ret)
+			require.True(t, ret)
 			v.usernameTrusted = test.userTrusted
 			v.api.GetApiConfig().MFARequired = false
 			gock.InterceptClient(getOktaPool(v.api.(*oktaAuthApi.OktaAuthApi)))
@@ -122,11 +125,12 @@ func TestOktaAuthenticate(t *testing.T) {
 }
 
 func TestOktaSetup(t *testing.T) {
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 	tests := []testSetup{
 		{
 			"Invalid url in config file / deferred - false",
-			"../../testing/fixtures/validator/invalid_url.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/invalid_okta_url.ini",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			setupEnv,
 			nil,
@@ -135,7 +139,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid config file / deferred - false",
 			"../../testing/fixtures/validator/invalid.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			setupEnv,
 			nil,
@@ -144,7 +148,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Valid config file / valid env / deferred - true",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			setupEnv,
 			nil,
@@ -153,7 +157,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid env / deferred - false",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			true,
 			map[string]string{"auth_control_file": controlFile},
 			nil,
@@ -171,7 +175,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid config file / via-env - false",
 			"../../testing/fixtures/validator/invalid.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			setupEnv,
 			nil,
@@ -180,7 +184,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Valid config file / valid env / via-env - true",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			setupEnv,
 			nil,
@@ -189,7 +193,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid env / via-env - false",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			map[string]string{"auth_control_file": controlFile},
 			nil,
@@ -207,7 +211,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid config file / via-file - false",
 			"../../testing/fixtures/validator/invalid.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			nil,
 			[]string{"../../testing/fixtures/validator/valid_viafile.cfg"},
@@ -216,7 +220,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Valid config file / valid via-file / via-env - true",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			nil,
 			[]string{"../../testing/fixtures/validator/valid_viafile.cfg"},
@@ -225,7 +229,7 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Invalid via-file / via-file - false",
 			"../../testing/fixtures/validator/valid-okta.ini",
-			"../../testing/fixtures/validator/valid.cfg",
+			"../../testing/fixtures/validator/valid-okta.cfg",
 			false,
 			nil,
 			[]string{"../../testing/fixtures/validator/invalid_viafile.cfg"},
