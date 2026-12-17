@@ -15,13 +15,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 
 	duoauth "github.com/duosecurity/duo_api_golang/authapi"
 	"github.com/phuslu/log"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
 
-var errCheckFailed = errors.New("Duo check failed")
+var errCheckFailed = errors.New("duo check failed")
 
 type ProviderApiConfig struct {
 	// Your (company's) Duo Integartion key
@@ -134,6 +135,9 @@ func (auth *DuoAuthApi) authPasscode() error {
 	options := func(opts *url.Values) {
 		opts.Set("username", auth.UserConfig.Username)
 		opts.Set("passcode", auth.UserConfig.Passcode)
+		if auth.UserConfig.ClientIp != "" {
+			opts.Set("ipaddr", auth.UserConfig.ClientIp)
+		}
 	}
 
 	log.Info().Msg("Running TOTP Duo Auth")
@@ -155,30 +159,28 @@ func (auth *DuoAuthApi) authPasscode() error {
 
 func (auth *DuoAuthApi) verifyPushFactors(preAuthRes *duoauth.PreauthResult) (err error) {
 	log.Trace().Msg("duoAuthApi.verifyPushFactors()")
-	nbDevices := 0
-	for _, d := range preAuthRes.Response.Devices {
-		if d.Type == "phone" {
-			nbDevices++
+	// Gather push capable devices only
+	var pushDevices []string
+	for _, device := range preAuthRes.Response.Devices {
+		if device.Type == "phone" && slices.Contains(device.Capabilities, "push") {
+			pushDevices = append(pushDevices, device.Device)
 		}
 	}
-	// Send push notification to first capable device
-	for count, device := range preAuthRes.Response.Devices {
-		if device.Type != "phone" {
-			continue
-		}
-		for _, capa := range device.Capabilities {
-			if capa == "push" {
-				log.Debug().Msgf("Trying to authenticate with %s", device.Device)
+	if len(pushDevices) == 0 {
+		log.Debug().Msg("No Push MFA available")
+		return authApi.ErrMFAUnavailable
+	}
 
-				if err = authApi.ParseError(auth.authDevice(device.Device), count, nbDevices); err != nil {
-					return err
-				}
-				return nil
-			}
+	// Send push notification to devices, trying the next one on failure
+	for count, device := range pushDevices {
+		log.Debug().Msgf("Trying to authenticate with %s", device)
+		if err = auth.authDevice(device); err == nil {
+			return nil
+		}
+		if err = authApi.ParseError(err, count, len(pushDevices)); err != nil {
+			return err
 		}
 	}
-	// Reached only when the list of factors provided is empty or no push capable device is available
-	log.Debug().Msg("No Push MFA available")
 	return authApi.ErrMFAUnavailable
 }
 

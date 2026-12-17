@@ -24,13 +24,13 @@ func (auth *DuoAuthApi) ParseConfig(cfg *ini.File) error {
 		Timeout: 30,
 	}
 	if err := cfg.Section("DuoAPI").StrictMapTo(auth.ProviderConfig); err != nil {
-		log.Error().Msgf("Error parsing Okta scetion in ini file: %s",
+		log.Error().Msgf("Error parsing Duo section in ini file: %s",
 			err)
 		return err
 	}
 	if auth.ProviderConfig.Ikey == "" || auth.ProviderConfig.Skey == "" {
 		log.Error().Msg("Missing Duo key parameter")
-		return errors.New("Missing param iKey or sKey")
+		return errors.New("missing param iKey or sKey")
 	}
 
 	return nil

@@ -19,15 +19,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/h2non/gock.v1"
 )
 
-var pin []string = []string{"QrT4//Lh+ukzff3/wJBIIJqejh2E4EQiaXGoBdI7eP0="}
+var pin []string = []string{OAtest.TLSValidPinset}
 
 const (
 	// Please update the fixtures if you modify one of this var !!
-	duoEndpoint string = "https://api.duosecurity.com"
+	testTLSPort string = "2446"
+	duoEndpoint string = "https://" + OAtest.TLSHost + ":" + testTLSPort
 	ikey        string = "01234"
 	skey        string = "56789"
 	username    string = "dade.murphy@example.com"
@@ -58,6 +60,7 @@ type authTest struct {
 
 func commonAuthTest(authTests []authTest, t *testing.T) {
 	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 	// Uncomment the following line to see HTTP requests intercepted by gock
 	//gock.Observe(gock.DumpRequest)
 	for _, test := range authTests {
@@ -428,9 +431,83 @@ func TestDuoAuthPreAuth(t *testing.T) {
 }
 
 func TestDuoAuthPushMFA(t *testing.T) {
+	pushPayload := map[string]string{
+		"username": url.QueryEscape(username),
+		"factor":   "push",
+		"device":   "DPFZRS9FB0D46QFTM891",
+		"ipaddr":   url.QueryEscape(ip),
+	}
 	authTests := []authTest{
 		{
 			"Auth with push missing status - failure",
+			true,
+			"",
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username), "ipaddr": url.QueryEscape(ip)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusBadRequest,
+					"empty.json",
+				},
+			},
+			true,
+			false,
+			authApi.ErrPushFailed.Error(),
+		},
+		{
+			"Auth with push allowed - success",
+			true,
+			"",
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username), "ipaddr": url.QueryEscape(ip)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					pushPayload,
+					http.StatusOK,
+					"auth_allow.json",
+				},
+			},
+			false,
+			false,
+			"",
+		},
+		{
+			"Auth with push denied - failure",
 			true,
 			"",
 			[]authRequest{
@@ -454,14 +531,223 @@ func TestDuoAuthPushMFA(t *testing.T) {
 					"/auth/v2/auth",
 					"POST",
 					map[string]string{"Date": ""},
-					map[string]string{},
-					http.StatusBadRequest,
-					"empty.json",
+					pushPayload,
+					http.StatusOK,
+					"auth_deny.json",
 				},
 			},
-			true,
+			false,
 			false,
 			authApi.ErrPushFailed.Error(),
+		},
+		{
+			"Auth with two push devices, fallback to second device - success",
+			true,
+			"",
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username)},
+					http.StatusOK,
+					"preauth_2_push_devices.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					pushPayload,
+					http.StatusOK,
+					"auth_deny.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{
+						"username": url.QueryEscape(username),
+						"factor":   "push",
+						"device":   "DHEKH0JJIYC1LX3AZWO4",
+						"ipaddr":   url.QueryEscape(ip),
+					},
+					http.StatusOK,
+					"auth_allow.json",
+				},
+			},
+			false,
+			false,
+			"",
+		},
+	}
+	commonAuthTest(authTests, t)
+}
+
+func TestDuoAuthPasscodeMFA(t *testing.T) {
+	passcodePayload := map[string]string{
+		"username": url.QueryEscape(username),
+		"factor":   "passcode",
+		"passcode": passcode,
+		"ipaddr":   url.QueryEscape(ip),
+	}
+	pushPayload := map[string]string{
+		"username": url.QueryEscape(username),
+		"factor":   "push",
+		"device":   "DPFZRS9FB0D46QFTM891",
+		"ipaddr":   url.QueryEscape(ip),
+	}
+	authTests := []authTest{
+		{
+			"Auth with passcode allowed - success",
+			true,
+			passcode,
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username), "ipaddr": url.QueryEscape(ip)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					passcodePayload,
+					http.StatusOK,
+					"auth_allow.json",
+				},
+			},
+			false,
+			false,
+			"",
+		},
+		{
+			"Auth with passcode denied - failure",
+			true,
+			passcode,
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					passcodePayload,
+					http.StatusOK,
+					"auth_deny.json",
+				},
+			},
+			false,
+			false,
+			authApi.ErrTOTPFailed.Error(),
+		},
+		{
+			"Auth with passcode FAIL status - failure",
+			true,
+			passcode,
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					passcodePayload,
+					http.StatusOK,
+					"auth_fail_status.json",
+				},
+			},
+			false,
+			false,
+			"error during Duo auth: Invalid passcode.",
+		},
+		{
+			"Auth with passcode denied, fallback to push - success",
+			true,
+			passcode,
+			[]authRequest{
+				{
+					"/auth/v2/check",
+					"GET",
+					map[string]string{"Date": ""},
+					map[string]string{},
+					http.StatusOK,
+					"check_success.json",
+				},
+				{
+					"/auth/v2/preauth",
+					"POST",
+					map[string]string{"Date": ""},
+					map[string]string{"username": url.QueryEscape(username)},
+					http.StatusOK,
+					"preauth_1_push_device.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					passcodePayload,
+					http.StatusOK,
+					"auth_deny.json",
+				},
+				{
+					"/auth/v2/auth",
+					"POST",
+					map[string]string{"Date": ""},
+					pushPayload,
+					http.StatusOK,
+					"auth_allow.json",
+				},
+			},
+			false,
+			true,
+			"",
 		},
 	}
 	commonAuthTest(authTests, t)
