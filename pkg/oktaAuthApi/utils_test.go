@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/h2non/gock.v1"
 )
@@ -30,6 +32,7 @@ type allowedGroupsTest struct {
 
 func TestOktaCheckAllowedGroups(t *testing.T) {
 	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 	// Uncomment the following line to see HTTP requests intercepted by gock
 	//gock.Observe(gock.DumpRequest)
 
@@ -46,7 +49,7 @@ func TestOktaCheckAllowedGroups(t *testing.T) {
 			},
 			"test1, test2",
 			"FAKE_TOKEN",
-			"Get \"https://example.oktapreview.com/api/v1/users/dade.murphy@example.com/groups\": gock: cannot match any request",
+			fmt.Sprintf("Get \"%s/api/v1/users/%s/groups\": gock: cannot match any request", oktaEndpoint, username),
 		},
 		{
 			"invalid json response - failure",
@@ -130,7 +133,7 @@ func TestOktaCheckAllowedGroups(t *testing.T) {
 			},
 			"test1, test2",
 			token,
-			"Not mmember of an AllowedGroup",
+			"not member of an AllowedGroup",
 		},
 	}
 
@@ -176,7 +179,7 @@ func TestOktaCheckAllowedGroups(t *testing.T) {
 			a.UserConfig = userCfg
 			a.ProviderConfig = providerCfg
 			err := a.Setup()
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			gock.InterceptClient(a.pool)
 			// Lets ensure we wont reach the real okta API
 			gock.DisableNetworking()

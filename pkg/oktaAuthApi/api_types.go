@@ -13,8 +13,8 @@ package oktaAuthApi
 import "errors"
 
 var (
-	errUserLocked      = errors.New("User locked out")
-	errPasswordExpired = errors.New("User password expired")
+	errUserLocked      = errors.New("user locked out")
+	errPasswordExpired = errors.New("user password expired")
 )
 
 type ErrorResponse struct {

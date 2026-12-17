@@ -32,7 +32,7 @@ func (auth *OktaAuthApi) ParseConfig(cfg *ini.File) error {
 	}
 	if auth.ProviderConfig.Token == "" {
 		log.Error().Msg("Missing Okta Token parameter")
-		return errors.New("Missing param Okta Token")
+		return errors.New("missing param Okta Token")
 	}
 	return nil
 }

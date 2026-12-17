@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/h2non/gock.v1"
@@ -35,13 +35,13 @@ func TestOktaSetup(t *testing.T) {
 	invalidHost := "invalid{host"
 	invalidHostErr := fmt.Sprintf("parse \"https://%s:%s\": invalid character \"{\" in host name",
 		invalidHost,
-		OAtest.TLSPort)
+		testTLSPort)
 
 	tests := []poolTest{
 		{
 			"Test valid pinset",
 			OAtest.TLSHost,
-			OAtest.TLSPort,
+			testTLSPort,
 			[]string{OAtest.TLSValidPinset},
 			"",
 		},
@@ -49,9 +49,9 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Test invalid pinset",
 			OAtest.TLSHost,
-			OAtest.TLSPort,
+			testTLSPort,
 			[]string{OAtest.TLSInvalidPinset},
-			"Server pubkey does not match pinned keys",
+			"server pubkey does not match pinned keys",
 		},
 
 		{
@@ -65,15 +65,14 @@ func TestOktaSetup(t *testing.T) {
 		{
 			"Test invalid url",
 			invalidHost,
-			OAtest.TLSPort,
+			testTLSPort,
 			[]string{},
 			invalidHostErr,
 		},
 	}
 
-	OAtest.StartTestHttpsServer(t)
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 
-	time.Sleep(1 * time.Second)
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
 			a := New()
@@ -92,6 +91,7 @@ func TestOktaSetup(t *testing.T) {
 }
 
 func TestOktaReq(t *testing.T) {
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 
 	type setupTest struct {
 		testName string
@@ -172,7 +172,7 @@ func TestOktaReq(t *testing.T) {
 			a.UserConfig = userCfg
 			a.ProviderConfig = providerCfg
 			err := a.Setup()
-			assert.Nil(t, err)
+			require.NoError(t, err)
 			gock.InterceptClient(a.pool)
 			// Lets ensure we wont reach the real okta API
 			gock.DisableNetworking()

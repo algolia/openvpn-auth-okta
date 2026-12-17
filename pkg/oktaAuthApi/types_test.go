@@ -18,7 +18,7 @@ echo -n | openssl s_client -connect example.oktapreview.com:443 2>/dev/null |\
  openssl dgst -sha256 -binary | base64
 */
 // used in api_test.go, oktaAuthApi_test.go, utils_test.go
-var pin []string = []string{"SE4qe2vdD9tAegPwO79rMnZyhHvqj3i5g1c2HkyGUNE="}
+var pin []string = []string{"j69yToSVkR6G7RKEc0qvsA6MysH+luI3wBIihDA20nI="}
 
 // used in api_test.go, oktaAuthApi_test.go, utils_test.go
 type authRequest struct {

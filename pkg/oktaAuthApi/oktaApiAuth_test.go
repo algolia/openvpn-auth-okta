@@ -16,13 +16,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/h2non/gock.v1"
 )
 
 const (
 	// Please update the fixtures if you modify one of this var !!
-	oktaEndpoint string = "https://example.oktapreview.com"
+	testTLSPort  string = "2445"
+	oktaEndpoint string = "https://" + OAtest.TLSHost + ":" + testTLSPort
 	token        string = "12345"
 	username     string = "dade.murphy@example.com"
 	password     string = "test_password"
@@ -54,6 +56,7 @@ type authTest struct {
 
 func commonAuthTest(authTests []authTest, t *testing.T) {
 	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
 	// Uncomment the following line to see HTTP requests intercepted by gock
 	//gock.Observe(gock.DumpRequest)
 	for _, test := range authTests {
@@ -155,7 +158,7 @@ func TestOktaAuthGroups(t *testing.T) {
 			"test1, test2",
 			1,
 			false,
-			"Not mmember of an AllowedGroup",
+			"not member of an AllowedGroup",
 		},
 	}
 	commonAuthTest(authTests, t)
@@ -179,7 +182,7 @@ func TestOktaAuthPreAuth(t *testing.T) {
 			"",
 			1,
 			false,
-			"Post \"https://example.oktapreview.com/api/v1/authn\": gock: cannot match any request",
+			fmt.Sprintf("Post \"%s/api/v1/authn\": gock: cannot match any request", oktaEndpoint),
 		},
 
 		{
@@ -411,7 +414,7 @@ func TestOktaAuthMFA(t *testing.T) {
 			"",
 			1,
 			false,
-			"Post \"https://example.oktapreview.com/api/v1/authn/factors/opf3hkfocI4JTLAju0g4/verify\": gock: cannot match any request",
+			fmt.Sprintf("Post \"%s/api/v1/authn/factors/%s/verify\": gock: cannot match any request", oktaEndpoint, pushFID),
 		},
 
 		{
@@ -676,7 +679,7 @@ func TestOktaAuthPushMFA(t *testing.T) {
 			"",
 			1,
 			false,
-			"Post \"https://example.oktapreview.com/api/v1/authn/factors/opf3hkfocI4JTLAju0g4/verify\": gock: cannot match any request",
+			fmt.Sprintf("Post \"%s/api/v1/authn/factors/%s/verify\": gock: cannot match any request", oktaEndpoint, pushFID),
 		},
 
 		{
@@ -818,7 +821,7 @@ func TestOktaAuthPushMFA(t *testing.T) {
 			"",
 			1,
 			false,
-			"Push MFA timeout",
+			"push MFA timeout",
 		},
 
 		{
