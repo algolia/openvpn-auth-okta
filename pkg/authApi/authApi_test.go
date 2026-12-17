@@ -13,7 +13,6 @@ package authApi
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
@@ -55,7 +54,7 @@ func TestApiInitPool(t *testing.T) {
 			OAtest.TLSHost,
 			OAtest.TLSPort,
 			[]string{OAtest.TLSInvalidPinset},
-			"Server pubkey does not match pinned keys",
+			"server pubkey does not match pinned keys",
 		},
 
 		{
@@ -77,7 +76,6 @@ func TestApiInitPool(t *testing.T) {
 
 	srv := OAtest.StartTestHttpsServer(t)
 
-	time.Sleep(1 * time.Second)
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
 			a := &APIConfig{

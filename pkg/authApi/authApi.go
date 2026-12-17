@@ -27,12 +27,12 @@ import (
 )
 
 var (
-	ErrPushFailed           = errors.New("Push MFA failed")
+	ErrPushFailed           = errors.New("push MFA failed")
 	ErrTOTPFailed           = errors.New("TOTP MFA failed")
-	ErrMFAUnavailable       = errors.New("No MFA factor available")
+	ErrMFAUnavailable       = errors.New("no MFA factor available")
 	ErrMFARequired          = errors.New("MFA required")
 	ErrEnrollNeeded         = errors.New("MFA enroll needed")
-	ErrPreauthUnknownStatus = errors.New("Preauth unknown status")
+	ErrPreauthUnknownStatus = errors.New("unknown preauth status")
 )
 
 // Contains the configuration for the Okta API connection
@@ -61,6 +61,9 @@ type APIConfig struct {
 
 	// If a passcode is provided and TOTP MFA fails, try Push MFA
 	TOTPFallbackToPush bool // default: false
+
+	// Character used as separator between VPN password and Okta passcode
+	PasscodeSeparator string
 }
 
 // User credentials and informations
@@ -86,6 +89,12 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 	if rawURL, err := url.Parse(cfg.Url); err != nil {
 		return nil, err
 	} else {
+		if rawURL.Scheme == "" {
+			rawURL, err = url.Parse("https://" + cfg.Url)
+			if err != nil {
+				return nil, err
+			}
+		}
 		var port string
 		if port = rawURL.Port(); port == "" {
 			port = "443"
@@ -98,7 +107,7 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 			log.Error().Msgf("Error in Dial: %s", err)
 			return nil, err
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		certs := conn.ConnectionState().PeerCertificates
 		for _, cert := range certs {
 			if !cert.IsCA {
@@ -116,7 +125,7 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 						"a TLS public key pinning check.",
 						"Update your \"pinset.cfg\" file or ",
 						"contact support@okta.com with this error message")
-					return nil, errors.New("Server pubkey does not match pinned keys")
+					return nil, errors.New("server pubkey does not match pinned keys")
 				}
 			}
 		}

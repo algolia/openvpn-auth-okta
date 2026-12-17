@@ -13,6 +13,7 @@ package OAtest
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -39,38 +40,42 @@ const (
 	TLSInvalidPinset string = "ABCDEF"
 )
 
-func StartTestHttpsServer(t *testing.T) *http.Server {
+func StartTestHttpsServer(t *testing.T, ports ...string) *http.Server {
 	t.Helper()
+	port := TLSPort
+	if len(ports) > 0 {
+		port = ports[0]
+	}
 	mux := http.NewServeMux()
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	srv := http.Server{
-		Addr:         fmt.Sprintf("%s:%s", TLSHost, TLSPort),
+		Addr:         fmt.Sprintf("%s:%s", TLSHost, port),
 		Handler:      mux,
 		TLSConfig:    cfg,
 		ReadTimeout:  1 * time.Second,
 		WriteTimeout: 1 * time.Second,
 	}
-	go func() {
-		// set SO_REUSEPORT on the underlying socket to prevent address already in use error
-		lc := net.ListenConfig{
-			Control: func(network, address string, conn syscall.RawConn) error {
-				var operr error
-				if err := conn.Control(func(fd uintptr) {
-					operr = syscall.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
-				}); err != nil {
-					return err
-				}
-				return operr
-			},
-		}
+	// set SO_REUSEPORT on the underlying socket to prevent address already in use error
+	lc := net.ListenConfig{
+		Control: func(network, address string, conn syscall.RawConn) error {
+			var operr error
+			if err := conn.Control(func(fd uintptr) {
+				operr = syscall.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
+			}); err != nil {
+				return err
+			}
+			return operr
+		},
+	}
 
-		ln, err := lc.Listen(context.Background(), "tcp", srv.Addr)
-		require.NoError(t, err, "Fail to have test Http server listen")
+	ln, err := lc.Listen(context.Background(), "tcp", srv.Addr)
+	require.NoError(t, err, "Fail to have test Http server listen")
+	go func() {
 		if err := srv.ServeTLS(ln, "../../testing/fixtures/utils/server.crt",
-			"../../testing/fixtures/utils/server.key"); err != http.ErrServerClosed {
-			log.Fatalf("ListenAndServe(): %v", err)
+			"../../testing/fixtures/utils/server.key"); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("ListenAndServe(): %v", err)
 		}
 	}()
-	t.Cleanup(func() { srv.Close() })
+	t.Cleanup(func() { _ = srv.Close() })
 	return &srv
 }
