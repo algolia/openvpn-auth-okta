@@ -90,6 +90,45 @@ func TestOktaSetup(t *testing.T) {
 	}
 }
 
+func TestOktaReqSchemelessURL(t *testing.T) {
+	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
+	gock.Clean()
+	gock.Flush()
+
+	gock.New(oktaEndpoint).
+		Post("/api/v1/authn").
+		Reply(http.StatusOK).
+		File("../../testing/fixtures/oktaApi/preauth_success_without_mfa.json")
+
+	a := New()
+	a.ApiConfig.Url = fmt.Sprintf("%s:%s", OAtest.TLSHost, testTLSPort)
+	a.ApiConfig.AssertPin = pin
+	a.UserConfig = &authApi.APIUserConfig{Username: username, Password: password}
+	a.ProviderConfig = &ProviderApiConfig{Token: token}
+	require.NoError(t, a.Setup())
+
+	gock.InterceptClient(a.pool)
+	gock.DisableNetworking()
+	code, _, err := a.oktaReq(http.MethodPost, "/authn",
+		map[string]string{"username": username, "password": password})
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, code)
+	assert.True(t, gock.IsDone())
+}
+
+func TestOktaReqInvalidURL(t *testing.T) {
+	a := New()
+	a.ApiConfig.Url = "invalid{host"
+	a.UserConfig = &authApi.APIUserConfig{}
+	a.ProviderConfig = &ProviderApiConfig{Token: token}
+	code, body, err := a.oktaReq(http.MethodPost, "/authn", nil)
+	if assert.Error(t, err) {
+		assert.Equal(t, 0, code)
+		assert.Nil(t, body)
+	}
+}
+
 func TestOktaReq(t *testing.T) {
 	OAtest.StartTestHttpsServer(t, testTLSPort)
 

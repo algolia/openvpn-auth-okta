@@ -22,6 +22,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
 
 func (auth *OktaAuthApi) Setup() (err error) {
@@ -37,7 +38,11 @@ func (auth *OktaAuthApi) getPool() *http.Client {
 
 // Do an http request to the Okta API using the path and payload provided
 func (auth *OktaAuthApi) oktaReq(method string, path string, data map[string]string) (code int, jsonBody []byte, err error) {
-	u, _ := url.ParseRequestURI(auth.ApiConfig.Url)
+	u, err := url.ParseRequestURI(authApi.NormalizeURL(auth.ApiConfig.Url))
+	if err != nil {
+		log.Error().Msgf("Error parsing Okta API URL: %s", err)
+		return 0, nil, err
+	}
 	u.Path = fmt.Sprintf("/api/v1%s", path)
 
 	userAgent := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 (OktaOpenVPN)"
