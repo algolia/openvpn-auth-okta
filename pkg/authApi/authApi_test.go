@@ -22,6 +22,7 @@ type poolTest struct {
 	testName string
 	host     string
 	port     string
+	rawURL   string
 	pinset   []string
 	errMsg   string
 }
@@ -45,14 +46,23 @@ func TestApiInitPool(t *testing.T) {
 			"Test valid pinset",
 			OAtest.TLSHost,
 			OAtest.TLSPort,
+			"",
 			[]string{OAtest.TLSValidPinset},
 			"",
 		},
-
+		{
+			"Test valid pinset without scheme",
+			"",
+			"",
+			fmt.Sprintf("%s:%s", OAtest.TLSHost, OAtest.TLSPort),
+			[]string{OAtest.TLSValidPinset},
+			"",
+		},
 		{
 			"Test invalid pinset",
 			OAtest.TLSHost,
 			OAtest.TLSPort,
+			"",
 			[]string{OAtest.TLSInvalidPinset},
 			"server pubkey does not match pinned keys",
 		},
@@ -61,6 +71,7 @@ func TestApiInitPool(t *testing.T) {
 			"Test unreachable host",
 			OAtest.TLSHost,
 			"1444",
+			"",
 			[]string{},
 			fmt.Sprintf("dial tcp %s:1444: connect: connection refused", OAtest.TLSHost),
 		},
@@ -69,6 +80,7 @@ func TestApiInitPool(t *testing.T) {
 			"Test invalid url",
 			invalidHost,
 			OAtest.TLSPort,
+			"",
 			[]string{},
 			invalidHostErr,
 		},
@@ -78,8 +90,12 @@ func TestApiInitPool(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
+			rawURL := test.rawURL
+			if rawURL == "" {
+				rawURL = fmt.Sprintf("https://%s:%s", test.host, test.port)
+			}
 			a := &APIConfig{
-				Url:       fmt.Sprintf("https://%s:%s", test.host, test.port),
+				Url:       rawURL,
 				AssertPin: test.pinset,
 			}
 			h, err := a.ApiInitPool()

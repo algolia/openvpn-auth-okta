@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/phuslu/log"
@@ -82,19 +83,21 @@ type AuthApi interface {
 	Auth() error
 }
 
+// NormalizeURL ensures the URL has a scheme, defaulting to https.
+func NormalizeURL(rawURL string) string {
+	if strings.Contains(rawURL, "://") {
+		return rawURL
+	}
+	return "https://" + rawURL
+}
+
 // Prepare an http client with a safe TLS config
 // validate the server public key against our list of pinned key fingerprint
 func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 	log.Trace().Msg("authApi.ApiInitPool()")
-	if rawURL, err := url.Parse(cfg.Url); err != nil {
+	if rawURL, err := url.Parse(NormalizeURL(cfg.Url)); err != nil {
 		return nil, err
 	} else {
-		if rawURL.Scheme == "" {
-			rawURL, err = url.Parse("https://" + cfg.Url)
-			if err != nil {
-				return nil, err
-			}
-		}
 		var port string
 		if port = rawURL.Port(); port == "" {
 			port = "443"
