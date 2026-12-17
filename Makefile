@@ -14,15 +14,17 @@ endif
 INSTALL := install
 CC := gcc
 INC := -I. -I./build
-CFLAGS := -fPIC $(INC) -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong
-LDFLAGS := -shared -fPIC
+
+SEC_CFLAGS := -D_FORTIFY_SOURCE=2 -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -Wformat -Wformat-security -Werror=format-security
+CFLAGS := -fPIC $(INC) -O3 -D_XOPEN_SOURCE=700 $(SEC_CFLAGS) -fomit-frame-pointer
+LDFLAGS := -shared -fPIC -Wl,-O3 -Wl,--strip-all -Wl,--as-needed
 
 DESTDIR :=
 LIB_PREFIX := /usr/lib
 PLUGIN_DIR := openvpn/plugins
 BUILDDIR := build
 
-GOPLUGIN_LDFLAGS := -ldflags '-s -w -extldflags "-static"'
+GOPLUGIN_LDFLAGS := -ldflags '-s -w -extldflags "-static -O3 -fno-plt -flto=auto"'
 GOPLUGIN_FLAGS := -trimpath -buildmode=pie -a $(GOPLUGIN_LDFLAGS)
 
 ifeq ($(UNAME_S),Linux)
@@ -38,7 +40,7 @@ LIBOKTA_FLAGS := -trimpath -buildmode=c-shared $(LIBOKTA_LDFLAGS)
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
 PLUGIN_DEPS := $(BUILDDIR)/libauth-validator.so $(BUILDDIR)/openvpn-plugin-auth.o openvpn-plugin.h
 
-
+.PHONY: all
 all: binary plugin
 
 $(BUILDDIR):
@@ -48,6 +50,7 @@ $(BUILDDIR)/%.o: %.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Build the plugin as a standalone binary
+.PHONY: binary
 binary: $(BUILDDIR)/auth-validator
 $(BUILDDIR)/auth-validator: cmd/auth-validator/main.go $(PKG_SRC) | $(BUILDDIR)
 	CGO_ENABLED=$(CGO) go build $(GOPLUGIN_FLAGS) -o $(BUILDDIR)/auth-validator cmd/auth-validator/main.go
@@ -61,13 +64,17 @@ $(BUILDDIR)/libauth-validator.so: lib/libauth-validator.go $(PKG_SRC) | $(BUILDD
 	go build $(LIBOKTA_FLAGS) -o $(BUILDDIR)/libauth-validator.so lib/libauth-validator.go
 
 # Build all shared libraries
+.PHONY: plugin
 plugin: $(BUILDDIR)/libauth-validator.so $(BUILDDIR)/openvpn-plugin-auth.so
 
+.PHONY: test
 test: $(BUILDDIR)/cover.out
 
+.PHONY: coverage
 coverage: $(BUILDDIR)/coverage.html
 
-# Run gobagde to update the README coverage badge after golang tests
+# Run gobadge to update the README coverage badge after golang tests
+.PHONY: badge
 badge: $(BUILDDIR)/cover-badge.out
 	if [ ! -f /tmp/gobadge ]; then \
 		curl -sf https://gobinaries.com/github.com/AlexBeauchemin/gobadge@v0.3.0 | PREFIX=/tmp sh; \
@@ -78,7 +85,7 @@ badge: $(BUILDDIR)/cover-badge.out
 $(BUILDDIR)/cover.out: | $(BUILDDIR)
 	# Ensure tests wont fail because of crappy permissions
 	chmod -R g-w,o-w testing/fixtures
-	go test ./pkg/... -tags testing -failfast -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
+	go test ./pkg/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
 
 # Creates the coverage.html
 $(BUILDDIR)/coverage.html: $(BUILDDIR)/cover.out
@@ -92,8 +99,15 @@ $(BUILDDIR)/cover-badge.out: $(BUILDDIR)/cover.out
 # You'll need to install golangci-lint and cppcheck
 # see https://github.com/danmar/cppcheck#packages
 # https://github.com/golangci/golangci-lint#install-golangci-lint
-lint:
+.PHONY: lint
+lint: golang-lint cpp-lint
+
+.PHONY: golang-lint
+golang-lint:
 	golangci-lint run
+
+.PHONY: cpp-lint
+cpp-lint:
 	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive *.c
 
 install: all
@@ -112,10 +126,9 @@ install: all
 		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/auth-validator/api.ini; \
 	fi
 
+.PHONY: clean
 clean:
 	rm -Rf $(BUILDDIR)
 	rm -f testing/fixtures/validator/valid_control_file
 	rm -f testing/fixtures/validator/invalid_control_file
 	rm -f testing/fixtures/validator/control_file
-
-.PHONY: clean binary install lint badge coverage test plugin
