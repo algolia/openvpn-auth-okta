@@ -4,22 +4,21 @@
 ## (Optional, default: INFO)
 LogLevel: INFO
 
-[OktaAPI]
-## The URL for your Okta instance
+## MFA provider to use
+## Allowed values: Okta, Duo
+## (Required)
+Provider: Okta
+
+## The URL for your provider instance
 ## (Required)
 # Url: https://example.okta.com
-Url: 
-
-## The API Token for your Okta instace
-## (Required)
-# Token: 01Abcd2efGHIjKl3m4NoPQrstu5vwxYZ_AbcdefGHi
-Token: 
+Url:
 
 ## A suffix to be appended to the end of user names
-## before the attempting authentication against Okta.
+## before the attempting authentication against the provider.
 ##   For example: If this was set to 'example.com', a user with a
 ##   certificate / username identifiying them as 'first.last' would be authenticated
-##   against Okta as 'first.last@example.com'.
+##   against the provider as 'first.last@example.com'.
 ## (Optional, default: "")
 # UsernameSuffix: example.com
 
@@ -28,14 +27,28 @@ Token:
 ## (Optional, default: False)
 # AllowUntrustedUsers: True
 
-## Configure what groups are allowed to connect to server (comma separated list)
-## (Optional, default: "")
-# AllowedGroups: vpnusers, developers
-
 ## Always request MFA validation (TOTP or PUSH)
 ## If PreAuth is successful without MFA challenge, user will be rejected
 ## (Optional, default: False)
 # MFARequired: True
+
+## If a passcode is provided and TOTP MFA fails, try Push MFA
+## (Optional, default: False)
+TOTPFallbackToPush: False
+
+## Character used to separate VPN password from TOTP (passcode)
+## (Optional, default: "")
+PasscodeSeparator:
+
+[OktaAPI]
+## The API Token for your Okta instace
+## (Required for Okta)
+# Token: 01Abcd2efGHIjKl3m4NoPQrstu5vwxYZ_AbcdefGHi
+Token:
+
+## Configure what groups are allowed to connect to server (comma separated list)
+## (Optional, default: "")
+# AllowedGroups: vpnusers, developers
 
 ## Configure how many retries to poll Okta for results of an Okta Verify Push are allowed
 ## (Optional, default: 20)
@@ -45,6 +58,14 @@ Token:
 ## (Optional, default: 3)
 # MFAPushDelaySeconds: 3
 
-# If a passcode is provided and TOTP MFA fails, try Push MFA
-## (Optional, default: False)
-TOTPFallbackToPush: False
+[DuoAPI]
+## Duo Integration key and secret key
+## (Required for Duo)
+# Ikey: DIXXXXXXXXXXXXXXXXXX
+Ikey:
+# Skey: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Skey:
+
+## Timeout in seconds for Duo API calls
+## (Optional, default: 30)
+# Timeout: 30

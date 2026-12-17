@@ -9,7 +9,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /*
-CLI tool to test/request Okta MFA validation
+CLI tool to test/request MFA validation against the configured provider
 */
 package main
 
@@ -25,7 +25,7 @@ var (
 	deferred *bool
 )
 
-type OktaOpenVPNValidator = validator.OpenVPNValidator
+type OpenVPNValidator = validator.OpenVPNValidator
 
 func main() {
 	logLevel := "INFO"
@@ -42,8 +42,8 @@ func main() {
 		logLevel = "TRACE"
 	}
 
-	oktaValidator := validator.New(logLevel)
-	if res := oktaValidator.Setup(*deferred, args, nil); !res {
+	authValidator := validator.New(logLevel)
+	if res := authValidator.Setup(*deferred, args, nil); !res {
 		if *deferred {
 			os.Exit(0)
 		} else {
@@ -51,9 +51,9 @@ func main() {
 		}
 	}
 
-	err := oktaValidator.Authenticate()
+	err := authValidator.Authenticate()
 	if *deferred {
-		oktaValidator.WriteControlFile()
+		authValidator.WriteControlFile()
 		os.Exit(0)
 	}
 	// from here, in "Script Plugins" mode

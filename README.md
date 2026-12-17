@@ -3,7 +3,6 @@
 [![Go Reference](https://pkg.go.dev/badge/gopkg.in/algolia/openvpn-auth-okta.v3.svg)](https://pkg.go.dev/gopkg.in/algolia/openvpn-auth-okta.v3)
 ![CI status](https://circleci.com/gh/algolia/openvpn-auth-okta/tree/v3.svg?style=shield)
 ![Coverage](https://img.shields.io/badge/Coverage-97.2%25-brightgreen)
-[![Go Report Card](https://goreportcard.com/badge/gopkg.in/algolia/openvpn-auth-okta.v3)](https://goreportcard.com/report/gopkg.in/algolia/openvpn-auth-okta.v3)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/66b5143777dc441993ebfcea172e0626)](https://app.codacy.com/gh/algolia/openvpn-auth-okta/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 
@@ -22,7 +21,7 @@ The plugin requires that OpenVPN Community Edition to be configured or used in o
 2. By default, OpenVPN clients *must* authenticate using client SSL certificates.
 3. If authenticating requires MFA, the end user will authenticate by appending their six-digit MFA TOTP to the end of its password or by validating Push notifications.
 
-For TOTP, if a user's password is `correcthorsebatterystaple` and their six-digit MFA TOTP is `123456`, he should use `correcthorsebatterystaple123456` as the password for their OpenVPN client
+For TOTP, if a user's password is `correcthorsebatterystaple` and their six-digit MFA TOTP is `123456`, he should use `correcthorsebatterystaple123456` as the password for their OpenVPN client. You can also set `PasscodeSeparator` (a single character) to require a separator between the password and the TOTP, for example `correcthorsebatterystaple|123456`.
 
 # Installation
 
@@ -122,6 +121,13 @@ sudo $EDITOR /etc/auth-validator/api.ini
 > :warning: As this file contains your auth provider credentials, please ensure it has limited permissions (should only be readable by root or the user running OpenVPN) !
 
 See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v3/api.ini.inc) for configuration options.
+
+The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta` or `Duo`):
+
+- For **Okta**, configure the `[OktaAPI]` section (`Token`, and optionally `AllowedGroups`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`).
+- For **Duo**, configure the `[DuoAPI]` section (`Ikey`, `Skey`, and optionally `Timeout`).
+
+Common options such as `Url`, `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush` and `PasscodeSeparator` are set in the `[General]` section.
 
 ## Configure OpenVPN to use the C `Shared Object Plugin`
 

@@ -177,7 +177,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   // dlopen is needed here, otherwise Go runtime wont respect alredy set signal handlers
   handle = dlopen ("libauth-validator.so", RTLD_LAZY);
   if (!handle) {
-    err_msg =  "Can not load libopenvpn-auth-okta.so";
+    err_msg =  "Can not load libauth-validator.so";
     goto clean_exit;
   }
 
@@ -187,26 +187,26 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   void (*AuthValidator_V3)(ArgsAuthValidatorV3*) = dlsym(handle, "AuthValidatorV3");
   if ((error = dlerror()) != NULL)
   {
-    err_msg = "Error loading OktaAuthValidatorV2 symbol from lib";
+    err_msg = "Error loading AuthValidatorV3 symbol from lib";
     goto clean_exit;
   }
 
-  // Allocate the struct needed to store OktaAuthValidatorV2 args
+  // Allocate the struct needed to store AuthValidator args
   ArgsAuthValidatorV3* go_args = (ArgsAuthValidatorV3 *) calloc(1, sizeof(ArgsAuthValidatorV3));
   if(!go_args)
   {
-    err_msg = "Error allocating ArgsOktaAuthValidatorV2 struct";
+    err_msg = "Error allocating ArgsAuthValidatorV3 struct";
     goto clean_exit;
   }
 
-  // Fill an ArgsOktaAuthValidatorV2 struct from the plugin env
+  // Fill an ArgsAuthValidatorV3 struct from the plugin env
   if (!oav_args_from_env(envp, go_args))
   {
     err_msg = "Error parsing plugin env with oav_args_from_env";
     goto clean_exit;
   }
 
-  plugin_log(PLOG_DEBUG, MODULE, "Initialization of the OktaAuthValidator lib succeeded");
+  plugin_log(PLOG_DEBUG, MODULE, "Initialization of the AuthValidator lib succeeded");
 
    // Call the Golang c-shared lib function
   (*AuthValidator_V3)(go_args);

@@ -25,8 +25,8 @@ import (
 )
 
 /*
-#ifndef _OKTA_AUTH_VALIDATOR_
-#define _OKTA_AUTH_VALIDATOR_
+#ifndef _AUTH_VALIDATOR_
+#define _AUTH_VALIDATOR_
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
