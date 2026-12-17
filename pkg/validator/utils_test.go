@@ -51,6 +51,13 @@ func TestParsePassword(t *testing.T) {
 			"",
 		},
 		{
+			"no TOTP - six digit password",
+			"123456",
+			"",
+			"123456",
+			"",
+		},
+		{
 			"no TOTP - non empty separator",
 			"toto12345",
 			"|",
