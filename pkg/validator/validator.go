@@ -112,7 +112,10 @@ func (validator *OpenVPNValidator) Setup(deferred bool, args []string, pluginEnv
 	}
 	validator.parsePassword()
 	if err := validator.api.Setup(); err != nil {
-		log.Error().Msgf("%s Setup failure", validator.api.GetApiConfig().Provider)
+		log.Error().Msgf("%s Setup failure: %s", validator.api.GetApiConfig().Provider, err)
+		if deferred {
+			validator.WriteControlFile()
+		}
 		return false
 	}
 	validator.setLogUser()
