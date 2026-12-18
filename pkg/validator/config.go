@@ -138,6 +138,9 @@ func (validator *OktaOpenVPNValidator) loadPinset() error {
 		}
 
 		pinsetArray := strings.Split(string(pinset), "\n")
+		for i := range pinsetArray {
+			pinsetArray[i] = strings.TrimSpace(pinsetArray[i])
+		}
 		cleanPinset := removeComments(removeEmptyStrings(pinsetArray))
 		validator.api.ApiConfig.AssertPin = cleanPinset
 		validator.pinsetFile = pinsetFile
