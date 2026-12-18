@@ -118,6 +118,39 @@ error:
   return OPENVPN_PLUGIN_FUNC_ERROR;
 }
 
+static void
+write_auth_control_file(const char *envp[], const char *value)
+{
+  if (!envp)
+  {
+    return;
+  }
+
+  const char *name = "auth_control_file";
+  const size_t name_len = strlen(name);
+  const char *path = NULL;
+  for (int i = 0; envp[i]; ++i)
+  {
+    if (!strncmp(envp[i], name, name_len) && envp[i][name_len] == '=')
+    {
+      path = envp[i] + name_len + 1;
+      break;
+    }
+  }
+  if (!path || !*path)
+  {
+    return;
+  }
+
+  FILE *control_file = fopen(path, "w");
+  if (!control_file)
+  {
+    return;
+  }
+  fputs(value, control_file);
+  fclose(control_file);
+}
+
 static int
 deferred_auth_handler(const char *argv[], const char *envp[])
 {
@@ -154,6 +187,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   if (p2 < 0)
   {
     plugin_log(PLOG_ERR|PLOG_ERRNO, MODULE, "BACKGROUND: fork(2) failed");
+    write_auth_control_file(envp, "0");
     exit(1);
   }
 
@@ -222,6 +256,7 @@ clean_exit:
   if(err_msg != NULL)
   {
     plugin_log(PLOG_ERR, MODULE, "%s", err_msg);
+    write_auth_control_file(envp, "0");
     exit(127);
   }
   exit(0);
