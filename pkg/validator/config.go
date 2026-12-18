@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/auth0AuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
@@ -89,9 +90,9 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 		// Identify the MFA provider from the "General" section
 		apiConfig.Provider = cfg.Section("General").Key("Provider").In(
 			"",
-			[]string{"Okta", "Duo"})
+			[]string{"Okta", "Duo", "Auth0"})
 
-		if apiConfig.Provider != "Duo" && apiConfig.Provider != "Okta" {
+		if apiConfig.Provider != "Duo" && apiConfig.Provider != "Okta" && apiConfig.Provider != "Auth0" {
 			log.Error().Msgf("Unsupported MFA provider %s in \"%s\"",
 				apiConfig.Provider,
 				cfgFile)
@@ -108,6 +109,11 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			duoApi := duoAuthApi.New()
 			duoApi.ApiConfig = apiConfig
 			validator.api = duoApi
+
+		case "Auth0":
+			auth0Api := auth0AuthApi.New()
+			auth0Api.ApiConfig = apiConfig
+			validator.api = auth0Api
 		}
 
 		if err = validator.api.ParseConfig(cfg); err != nil {

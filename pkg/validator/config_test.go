@@ -36,6 +36,12 @@ func TestReadConfigFile(t *testing.T) {
 			"",
 		},
 		{
+			"Valid Auth0 config file - success",
+			"../../testing/fixtures/validator/valid-auth0.ini",
+			"",
+			"",
+		},
+		{
 			"Valid config file link - success",
 			"",
 			"../../testing/fixtures/validator/valid-okta.ini",
@@ -94,6 +100,18 @@ func TestReadConfigFile(t *testing.T) {
 			"../../testing/fixtures/validator/invalid9.ini",
 			"",
 			"missing param iKey or sKey",
+		},
+		{
+			"Invalid config file - missing Auth0 param - failure",
+			"../../testing/fixtures/validator/invalid_auth0_credentials.ini",
+			"",
+			"missing param ClientId or ClientSecret",
+		},
+		{
+			"Invalid config file - invalid Auth0 push delay - failure",
+			"../../testing/fixtures/validator/invalid_auth0_push_delay.ini",
+			"",
+			"invalid MFAPushDelaySeconds",
 		},
 		{
 			"Invalid config file - missing delimiter - failure",
