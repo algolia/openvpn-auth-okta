@@ -60,14 +60,6 @@ struct plugin_context {};
 /* module name for plugin_log() */
 static char *MODULE = "openvpn-plugin-auth-okta";
 
-void handle_sigchld(int sig)
-{
-  /*
-   * nonblocking wait (WNOHANG) for any child (-1) to come back
-   */
-  while(waitpid((pid_t)(-1), 0, WNOHANG) > 0) {}
-}
-
 /* Require a minimum OpenVPN Plugin API */
 OPENVPN_EXPORT int
 openvpn_plugin_min_version_required_v1()
@@ -154,16 +146,6 @@ write_auth_control_file(const char *envp[], const char *value)
 static int
 deferred_auth_handler(const char *argv[], const char *envp[])
 {
-  struct sigaction sa;
-
-  sigemptyset(&sa.sa_mask);
-  sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
-  sa.sa_handler = &handle_sigchld;
-
-  if (sigaction(SIGCHLD, &sa, NULL) == -1) {
-    return OPENVPN_PLUGIN_FUNC_ERROR;
-  }
-
   /* we do not want to complicate our lives with having to wait()
    * for child processes (so they are not zombiefied) *and* we MUST NOT
    * fiddle with signal handlers (= shared with openvpn main), so
