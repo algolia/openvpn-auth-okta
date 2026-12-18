@@ -57,21 +57,14 @@ static plugin_log_t plugin_log = NULL;
  * Our context, where we keep our state.
  */
 
-struct plugin_context {};
+struct plugin_context { char dummy; };
 
 /* module name for plugin_log() */
 static char *MODULE = "openvpn-plugin-auth";
 
-void handle_sigchld(int sig)
-{
-  /*
-   * nonblocking wait (WNOHANG) for any child (-1) to come back
-   */
-  while(waitpid((pid_t)(-1), 0, WNOHANG) > 0) {}
-}
-
 /* Require a minimum OpenVPN Plugin API */
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_min_version_required_v1()
 {
   return OPENVPN_PLUGIN_VERSION_MIN;
@@ -79,6 +72,7 @@ openvpn_plugin_min_version_required_v1()
 
 /* use v3 functions so we can use openvpn's logging and base64 etc. */
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_open_v3(const int v3structver,
     struct openvpn_plugin_args_open_in const *args,
     struct openvpn_plugin_args_open_return *ret)
@@ -120,19 +114,43 @@ error:
   return OPENVPN_PLUGIN_FUNC_ERROR;
 }
 
+static void
+write_auth_control_file(const char *envp[], const char *value)
+{
+  if (!envp)
+  {
+    return;
+  }
+
+  const char *name = "auth_control_file";
+  const size_t name_len = strlen(name);
+  const char *path = NULL;
+  for (int i = 0; envp[i]; ++i)
+  {
+    if (!strncmp(envp[i], name, name_len) && envp[i][name_len] == '=')
+    {
+      path = envp[i] + name_len + 1;
+      break;
+    }
+  }
+  if (!path || !*path)
+  {
+    return;
+  }
+
+  FILE *control_file = fopen(path, "w");
+  if (!control_file)
+  {
+    return;
+  }
+  fputs(value, control_file);
+  fclose(control_file);
+}
+
 static int
 deferred_auth_handler(const char *argv[], const char *envp[])
 {
-  struct sigaction sa;
-
-  sigemptyset(&sa.sa_mask);
-  sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
-  sa.sa_handler = &handle_sigchld;
-
-  if (sigaction(SIGCHLD, &sa, NULL) == -1) {
-    return OPENVPN_PLUGIN_FUNC_ERROR;
-  }
-
+  (void)argv;
   /* we do not want to complicate our lives with having to wait()
    * for child processes (so they are not zombiefied) *and* we MUST NOT
    * fiddle with signal handlers (= shared with openvpn main), so
@@ -156,6 +174,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   if (p2 < 0)
   {
     plugin_log(PLOG_ERR|PLOG_ERRNO, MODULE, "BACKGROUND: fork(2) failed");
+    write_auth_control_file(envp, "0");
     exit(1);
   }
 
@@ -170,7 +189,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
 
   /* do mighty complicated work that will really take time here... */
   void *handle = NULL;
-  char *error;
+  const char *error;
   char *err_msg = NULL;
   ArgsAuthValidatorV3* go_args = NULL;
 
@@ -185,12 +204,14 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   // Clear any existing error
   dlerror();
 
-  void (*AuthValidator_V3)(ArgsAuthValidatorV3*) = dlsym(handle, "AuthValidatorV3");
+  const void *symbol = dlsym(handle, "AuthValidatorV3");
   if ((error = dlerror()) != NULL)
   {
     err_msg = "Error loading AuthValidatorV3 symbol from lib";
     goto clean_exit;
   }
+  void (*AuthValidator_V3)(ArgsAuthValidatorV3*) = NULL;
+  memcpy(&AuthValidator_V3, &symbol, sizeof(AuthValidator_V3));
 
   // Allocate the struct needed to store AuthValidator args
   go_args = (ArgsAuthValidatorV3 *) calloc(1, sizeof(ArgsAuthValidatorV3));
@@ -224,16 +245,19 @@ clean_exit:
   if(err_msg != NULL)
   {
     plugin_log(PLOG_ERR, MODULE, "%s", err_msg);
+    write_auth_control_file(envp, "0");
     exit(127);
   }
   exit(0);
 }
 
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_func_v3(const int v3structver,
     struct openvpn_plugin_args_func_in const *args,
     struct openvpn_plugin_args_func_return *ret)
 {
+  (void)ret;
   if (v3structver < OPENVPN_PLUGIN_STRUCTVER_MIN)
   {
     fprintf(stderr, "%s: this plugin is incompatible with the running version of OpenVPN\n", MODULE);
@@ -241,7 +265,6 @@ openvpn_plugin_func_v3(const int v3structver,
   }
   const char **argv = args->argv;
   const char **envp = args->envp;
-  struct plugin_context *context = (struct plugin_context *) args->handle;
   switch (args->type)
   {
     case OPENVPN_PLUGIN_AUTH_USER_PASS_VERIFY:
@@ -254,6 +277,7 @@ openvpn_plugin_func_v3(const int v3structver,
 }
 
 OPENVPN_EXPORT void
+// cppcheck-suppress unusedFunction
 openvpn_plugin_close_v1(openvpn_plugin_handle_t handle)
 {
   struct plugin_context *context = (struct plugin_context *) handle;

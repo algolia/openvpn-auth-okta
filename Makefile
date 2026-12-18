@@ -100,15 +100,19 @@ $(BUILDDIR)/cover-badge.out: $(BUILDDIR)/cover.out
 # see https://github.com/danmar/cppcheck#packages
 # https://github.com/golangci/golangci-lint#install-golangci-lint
 .PHONY: lint
-lint: golang-lint cpp-lint
+lint: golang-lint cpp-lint gcc-analyzer
 
 .PHONY: golang-lint
 golang-lint:
 	golangci-lint run
 
 .PHONY: cpp-lint
-cpp-lint:
-	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive *.c
+cpp-lint: $(BUILDDIR)/libauth-validator.so
+	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive --inline-suppr *.c
+
+.PHONY: gcc-analyzer
+gcc-analyzer: $(BUILDDIR)/libauth-validator.so
+	$(CC) $(CFLAGS) -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wformat=2 -fanalyzer -Werror -c openvpn-plugin-auth.c -o $(BUILDDIR)/openvpn-plugin-auth.analyzer.o
 
 install: all
 	mkdir -p $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)
