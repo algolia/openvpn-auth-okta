@@ -11,7 +11,14 @@
 package auth0AuthApi
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -402,4 +409,111 @@ func TestAuth0SetupFailsClosed(t *testing.T) {
 		assert.Error(t, a.Setup())
 		assert.Nil(t, a.auth0Api)
 	})
+}
+
+func makeIDToken(t *testing.T, issuer, audience string) (map[string]any, string) {
+	t.Helper()
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+
+	jwks := map[string]any{
+		"keys": []any{
+			map[string]any{
+				"kty": "RSA",
+				"kid": "test-key",
+				"use": "sig",
+				"alg": "RS256",
+				"n":   base64.RawURLEncoding.EncodeToString(privateKey.N.Bytes()),
+				"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(privateKey.E)).Bytes()),
+			},
+		},
+	}
+
+	header, err := json.Marshal(map[string]string{
+		"alg": "RS256",
+		"kid": "test-key",
+		"typ": "JWT",
+	})
+	require.NoError(t, err)
+	payload, err := json.Marshal(map[string]any{
+		"iss": issuer,
+		"sub": username,
+		"aud": audience,
+		"iat": time.Now().Unix(),
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	require.NoError(t, err)
+
+	signingInput := base64.RawURLEncoding.EncodeToString(header) + "." +
+		base64.RawURLEncoding.EncodeToString(payload)
+	digest := sha256.Sum256([]byte(signingInput))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, privateKey, crypto.SHA256, digest[:])
+	require.NoError(t, err)
+
+	return jwks, signingInput + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+func TestAuth0TrailingSlashIDToken(t *testing.T) {
+	defer gock.Off()
+	OAtest.StartTestHttpsServer(t, testTLSPort)
+	gock.Clean()
+	gock.CleanUnmatchedRequest()
+	gock.Flush()
+
+	issuer := auth0Endpoint + "/"
+	jwks, idToken := makeIDToken(t, issuer, clientID)
+
+	apiCfg := &authApi.APIConfig{
+		Url:                 auth0Endpoint + "/",
+		AssertPin:           pin,
+		AllowUntrustedUsers: true,
+	}
+	userCfg := &authApi.APIUserConfig{
+		Username: username,
+		Password: password,
+		ClientIp: ip,
+	}
+	providerCfg := &ProviderApiConfig{
+		ClientId:            clientID,
+		ClientSecret:        clientSecret,
+		MFAPushMaxRetries:   3,
+		MFAPushDelaySeconds: 1,
+	}
+
+	pool, err := apiCfg.ApiInitPool()
+	require.NoError(t, err)
+	gock.InterceptClient(pool)
+
+	gock.New(auth0Endpoint).
+		Get("/.well-known/jwks.json").
+		Reply(http.StatusOK).
+		JSON(jwks)
+
+	gock.New(auth0Endpoint).
+		Post("/oauth/token").
+		MatchType("application/x-www-form-urlencoded").
+		BodyString(formBody(loginRequest(http.StatusOK, "").form)).
+		MatchHeader("auth0-forwarded-for", ip).
+		Reply(http.StatusOK).
+		JSON(map[string]any{
+			"access_token": "access-token",
+			"id_token":     idToken,
+			"token_type":   "Bearer",
+			"expires_in":   86400,
+		})
+
+	a := &Auth0AuthApi{
+		ApiConfig:      apiCfg,
+		UserConfig:     userCfg,
+		ProviderConfig: providerCfg,
+		pool:           pool,
+		sleep:          func(time.Duration) {},
+	}
+	require.NoError(t, a.Setup())
+
+	gock.DisableNetworking()
+	require.NoError(t, a.Auth())
+	assert.False(t, gock.HasUnmatchedRequest(), "Gock has unmatched requests")
+	assert.False(t, gock.IsPending(), "Pending Gock requests")
+	assert.True(t, gock.IsDone(), "Gock is not done")
 }
