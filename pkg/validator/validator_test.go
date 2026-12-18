@@ -369,3 +369,25 @@ func TestSetupFailureWritesControlFile(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "0", string(ctrlValue))
 }
+
+func TestSetupDeferredPluginEnvFailureWritesControlFile(t *testing.T) {
+	_, _ = os.Create(controlFile)
+	_ = os.Chmod(controlFile, 0600)
+	defer func() { _ = os.Remove(controlFile) }()
+
+	t.Setenv("auth_control_file", "")
+
+	v := New("INFO")
+	v.configFile = "../../testing/fixtures/validator/invalid.ini"
+	v.pinsetFile = "../../testing/fixtures/validator/valid.cfg"
+	pluginEnv := &PluginEnv{
+		ControlFile: controlFile,
+		Username:    "dade.murphy",
+		Password:    "test_password",
+	}
+	assert.False(t, v.Setup(true, nil, pluginEnv))
+
+	ctrlValue, err := os.ReadFile(controlFile)
+	assert.NoError(t, err)
+	assert.Equal(t, "0", string(ctrlValue))
+}
