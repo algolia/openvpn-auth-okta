@@ -41,10 +41,12 @@ func normalizeURL(rawURL string) string {
 }
 
 func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
+	checked := false
 	for _, cert := range certs {
 		if cert.IsCA {
 			continue
 		}
+		checked = true
 		// Compute public key base64 digest
 		derPubKey, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
 		if err != nil {
@@ -61,6 +63,10 @@ func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host stri
 				"contact support@okta.com with this error message")
 			return errors.New("server pubkey does not match pinned keys")
 		}
+	}
+	if !checked {
+		log.Error().Msgf("Refusing to authenticate because host %s has no certificate public key to pin", host)
+		return errors.New("no server certificate public key to pin")
 	}
 	return nil
 }
