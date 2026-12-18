@@ -60,6 +60,12 @@ func TestReadConfigFile(t *testing.T) {
 			"invalid passcode separator",
 		},
 		{
+			"Invalid push delay in config file - failure",
+			"../../testing/fixtures/validator/invalid_push_delay.ini",
+			"",
+			"invalid MFAPushDelaySeconds",
+		},
+		{
 			"Missing config file - failure",
 			"MISSING",
 			"",
