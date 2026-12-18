@@ -62,6 +62,9 @@ func New(args ...string) *OpenVPNValidator {
 // Setup the validator depending on the way it's invoked
 func (validator *OpenVPNValidator) Setup(deferred bool, args []string, pluginEnv *PluginEnv) bool {
 	log.Trace().Msg("validator.Setup()")
+	if deferred && pluginEnv != nil {
+		validator.controlFile = pluginEnv.ControlFile
+	}
 	if err := validator.readConfigFile(); err != nil {
 		log.Error().Msg("ReadConfigFile failure")
 		if deferred {
@@ -70,7 +73,9 @@ func (validator *OpenVPNValidator) Setup(deferred bool, args []string, pluginEnv
 			 * in the control file.
 			 * here the validator control may not have been yet set, force it
 			 */
-			validator.controlFile = os.Getenv("auth_control_file")
+			if validator.controlFile == "" {
+				validator.controlFile = os.Getenv("auth_control_file")
+			}
 			validator.WriteControlFile()
 		}
 		return false
