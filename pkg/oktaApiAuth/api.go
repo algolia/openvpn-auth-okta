@@ -23,17 +23,27 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/phuslu/log"
 )
 
+// normalizeURL ensures the URL starts with http:// or https://, defaulting to https.
+func normalizeURL(rawURL string) string {
+	lowerURL := strings.ToLower(rawURL)
+	if strings.HasPrefix(lowerURL, "http://") || strings.HasPrefix(lowerURL, "https://") {
+		return rawURL
+	}
+	return "https://" + rawURL
+}
+
 // Prepare an http client with a safe TLS config
 // validate the server public key against our list of pinned key fingerprint
 func (auth *OktaApiAuth) InitPool() error {
 	log.Trace().Msg("oktaApiAuth.InitPool()")
-	if rawURL, err := url.Parse(auth.ApiConfig.Url); err != nil {
+	if rawURL, err := url.Parse(normalizeURL(auth.ApiConfig.Url)); err != nil {
 		return err
 	} else {
 		var port string
