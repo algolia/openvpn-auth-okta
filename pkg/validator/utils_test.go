@@ -97,6 +97,12 @@ func TestParsePassword(t *testing.T) {
 	}
 }
 
+func TestRemoveComments(t *testing.T) {
+	input := []string{"# comment", "  # indented comment", "abcdef", "a#b"}
+	expected := []string{"abcdef", "a#b"}
+	assert.Equal(t, expected, removeComments(input))
+}
+
 func TestCheckUsernameFormat(t *testing.T) {
 	tests := []usernameTest{
 		{
