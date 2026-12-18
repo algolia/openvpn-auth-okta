@@ -107,8 +107,8 @@ golang-lint:
 	golangci-lint run
 
 .PHONY: cpp-lint
-cpp-lint:
-	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive *.c
+cpp-lint: $(BUILDDIR)/libokta-auth-validator.so
+	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive --inline-suppr *.c
 
 install: all
 	mkdir -p $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)
