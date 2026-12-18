@@ -120,7 +120,11 @@ func (auth *OktaApiAuth) getPool() *http.Client {
 
 // Do an http request to the Okta API using the path and payload provided
 func (auth *OktaApiAuth) oktaReq(method string, path string, data map[string]string) (code int, jsonBody []byte, err error) {
-	u, _ := url.ParseRequestURI(auth.ApiConfig.Url)
+	u, err := url.ParseRequestURI(normalizeURL(auth.ApiConfig.Url))
+	if err != nil {
+		log.Error().Msgf("Error parsing Okta API URL: %s", err)
+		return 0, nil, err
+	}
 	u.Path = fmt.Sprintf("/api/v1%s", path)
 
 	userAgent := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 (OktaOpenVPN)"
