@@ -116,6 +116,12 @@ func TestLoadPinset(t *testing.T) {
 			"",
 		},
 		{
+			"Valid pinset with whitespace - success",
+			"../../testing/fixtures/validator/valid_whitespace_pinset.cfg",
+			"",
+			"",
+		},
+		{
 			"Valid pinset link - success",
 			"",
 			"../../testing/fixtures/validator/valid.cfg",
