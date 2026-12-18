@@ -55,6 +55,9 @@ func (auth *OktaApiAuth) checkAllowedGroups() error {
 		}
 
 		var aGroups = strings.Split(auth.ApiConfig.AllowedGroups, ",")
+		for i := range aGroups {
+			aGroups[i] = strings.TrimSpace(aGroups[i])
+		}
 		for _, uGroup := range groupRes {
 			gName := uGroup.Profile.Name
 			if slices.Contains(aGroups, gName) {
