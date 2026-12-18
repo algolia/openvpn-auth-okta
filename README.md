@@ -7,7 +7,7 @@
 
 # Introduction
 
-This offers a set of lib and binary to authenticate users against extenal auth providers (as of today only [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/) and [Duo Authentication API](https://duo.com/docs/authapi)), with support for MFA (TOTP or PUSH only).
+This offers a set of lib and binary to authenticate users against extenal auth providers (as of today [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/), [Duo Authentication API](https://duo.com/docs/authapi) and [Auth0 Authentication API](https://auth0.com/docs/api/authentication)), with support for MFA (TOTP or PUSH only).
 It also offers a plugin for OpenVPN (Community Edition) using the lib mentionned above.
 
 > :exclamation: Note: The plugin does not work with OpenVPN Access Server (OpenVPN-AS)
@@ -121,14 +121,15 @@ sudo $EDITOR /etc/auth-validator/api.ini
 
 See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v3/config/api.ini.inc) for configuration options.
 
-The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta` or `Duo`):
+The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta`, `Duo`, or `Auth0`):
 
 - For **Okta**, configure the `[OktaAPI]` section (`Token`, and optionally `AllowedGroups`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`).
 - For **Duo**, configure the `[DuoAPI]` section (`Ikey`, `Skey`, and optionally `Timeout`).
+- For **Auth0**, configure the `[Auth0API]` section (`ClientId`, `ClientSecret`, and optionally `Realm`, `Audience`, `Scope`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`). Auth0 uses the Resource Owner Password grant and, when MFA is required, TOTP or OOB push notification verification.
 
 Common options such as `Url`, `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush` and `PasscodeSeparator` are set in the `[General]` section.
 
-For Okta, `MFAPushMaxRetries` and `MFAPushDelaySeconds` must both be greater than `0`. `PasscodeSeparator` must be empty or a single character long.
+For Okta and Auth0, `MFAPushMaxRetries` and `MFAPushDelaySeconds` must both be greater than `0`. `PasscodeSeparator` must be empty or a single character long.
 
 ## Configure OpenVPN to use the C `Shared Object Plugin`
 
@@ -165,7 +166,7 @@ auth-user-pass-verify /usr/bin/auth-validator via-env
 tmp-dir "/etc/openvpn/tmp"
 ```
 
-When `AllowUntrustedUsers` is `false` (the default), the client certificate `common_name` is used as the provider username in both `via-env` and `via-file` modes. Enable `AllowUntrustedUsers` only if client-supplied usernames should be trusted. The client IP from OpenVPN's `untrusted_ip` environment variable is forwarded to the provider in both modes (`X-Forwarded-For` for Okta, `ipaddr` for Duo).
+When `AllowUntrustedUsers` is `false` (the default), the client certificate `common_name` is used as the provider username in both `via-env` and `via-file` modes. Enable `AllowUntrustedUsers` only if client-supplied usernames should be trusted. The client IP from OpenVPN's `untrusted_ip` environment variable is forwarded to the provider in both modes (`X-Forwarded-For` for Okta, `ipaddr` for Duo, `auth0-forwarded-for` for Auth0).
 
 Please check the OpenVPN [manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-0/#options) for security considerations regarding this mode.
 
@@ -202,6 +203,10 @@ DATESTAMP_OKTA %{DAY} %{MONTH} %{MONTHDAY} %{TIME} %{YEAR}
   - [Duo Api - PreAuth](https://duo.com/docs/authapi#preauth)
   - [Duo Api - Auth](https://duo.com/docs/authapi#auth)
   - [Go bindings for the Duo APIs](https://github.com/duosecurity/duo_api_golang)
+- Auth0:
+  - [Auth0 API - Resource Owner Password](https://auth0.com/docs/api/authentication#resource-owner-password)
+  - [Auth0 API - MFA OTP](https://auth0.com/docs/api/authentication#verify-with-one-time-password-otp-)
+  - [Go SDK for Auth0 APIs](https://github.com/auth0/go-auth0)
 
 # Contact
 
