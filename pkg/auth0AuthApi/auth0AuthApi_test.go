@@ -61,6 +61,14 @@ type auth0Test struct {
 	errIs       error
 }
 
+func formBody(form map[string]string) string {
+	vals := url.Values{}
+	for k, v := range form {
+		vals.Set(k, v)
+	}
+	return "^" + regexp.QuoteMeta(vals.Encode()) + "$"
+}
+
 func mockAuth0Request(req auth0Request) {
 	l := gock.New(auth0Endpoint)
 	switch req.method {
@@ -72,10 +80,7 @@ func mockAuth0Request(req auth0Request) {
 	if len(req.jsonPayload) > 0 {
 		l = l.MatchType("application/json").JSON(req.jsonPayload)
 	} else if len(req.form) > 0 {
-		l = l.MatchType("application/x-www-form-urlencoded")
-		for k, v := range req.form {
-			l = l.BodyString(regexp.QuoteMeta(k + "=" + url.QueryEscape(v)))
-		}
+		l = l.MatchType("application/x-www-form-urlencoded").BodyString(formBody(req.form))
 	}
 	if len(req.headers) > 0 {
 		for k, v := range req.headers {
