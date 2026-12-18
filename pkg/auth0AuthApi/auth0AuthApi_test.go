@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,16 +50,19 @@ type auth0Request struct {
 }
 
 type auth0Test struct {
-	testName    string
-	mfaRequired bool
-	passcode    string
-	realm       string
-	audience    string
-	scope       string
-	fallback    bool
-	requests    []auth0Request
-	errMsg      string
-	errIs       error
+	testName       string
+	mfaRequired    bool
+	passcode       string
+	realm          string
+	audience       string
+	scope          string
+	fallback       bool
+	pushRetries    int
+	pushDelay      int
+	expectedSleeps []time.Duration
+	requests       []auth0Request
+	errMsg         string
+	errIs          error
 }
 
 func formBody(form map[string]string) string {
@@ -122,6 +126,12 @@ func commonAuth0Test(authTests []auth0Test, t *testing.T) {
 				MFAPushMaxRetries:   3,
 				MFAPushDelaySeconds: 1,
 			}
+			if test.pushRetries > 0 {
+				providerCfg.MFAPushMaxRetries = test.pushRetries
+			}
+			if test.pushDelay > 0 {
+				providerCfg.MFAPushDelaySeconds = test.pushDelay
+			}
 
 			pool, err := apiCfg.ApiInitPool()
 			require.NoError(t, err)
@@ -136,11 +146,13 @@ func commonAuth0Test(authTests []auth0Test, t *testing.T) {
 				mockAuth0Request(req)
 			}
 
+			var sleeps []time.Duration
 			a := &Auth0AuthApi{
 				ApiConfig:      apiCfg,
 				UserConfig:     userCfg,
 				ProviderConfig: providerCfg,
 				pool:           pool,
+				sleep:          func(d time.Duration) { sleeps = append(sleeps, d) },
 			}
 			require.NoError(t, a.Setup())
 
@@ -154,6 +166,9 @@ func commonAuth0Test(authTests []auth0Test, t *testing.T) {
 				assert.ErrorIs(t, err, test.errIs)
 			} else {
 				assert.NoError(t, err)
+			}
+			if test.expectedSleeps != nil {
+				assert.Equal(t, test.expectedSleeps, sleeps)
 			}
 			assert.False(t, gock.HasUnmatchedRequest(), "Gock has unmatched requests")
 			assert.False(t, gock.IsPending(), "Pending Gock requests")
@@ -301,13 +316,27 @@ func TestAuth0AuthMFA(t *testing.T) {
 			errIs: authApi.ErrTOTPFailed,
 		},
 		{
-			testName: "TOTP MFA failure falls back to Push",
-			passcode: passcode,
-			fallback: true,
+			testName:       "TOTP MFA failure falls back to Push",
+			passcode:       passcode,
+			fallback:       true,
+			expectedSleeps: []time.Duration{time.Second},
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
 				otpRequest(http.StatusForbidden, "otp_invalid.json"),
 				challengeRequest(http.StatusOK, "challenge_oob.json"),
+				oobRequest(http.StatusBadRequest, "oob_pending.json"),
+				oobRequest(http.StatusOK, "oob_success.json"),
+			},
+		},
+		{
+			testName:       "Push MFA slow_down increases polling interval",
+			pushRetries:    4,
+			expectedSleeps: []time.Duration{time.Second, 6 * time.Second, 6 * time.Second},
+			requests: []auth0Request{
+				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				challengeRequest(http.StatusOK, "challenge_oob.json"),
+				oobRequest(http.StatusBadRequest, "oob_pending.json"),
+				oobRequest(http.StatusBadRequest, "oob_slow_down.json"),
 				oobRequest(http.StatusBadRequest, "oob_pending.json"),
 				oobRequest(http.StatusOK, "oob_success.json"),
 			},

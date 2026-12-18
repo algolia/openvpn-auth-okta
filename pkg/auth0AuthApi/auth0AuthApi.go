@@ -53,7 +53,10 @@ type Auth0AuthApi struct {
 	ProviderConfig *ProviderApiConfig
 	pool           *http.Client
 	auth0Api       *authentication.Authentication
+	sleep          func(time.Duration)
 }
+
+const auth0SlowDownIncrement = 5 * time.Second
 
 func New() *Auth0AuthApi {
 	return &Auth0AuthApi{
@@ -93,6 +96,17 @@ func describeAuth0Error(err error) string {
 		return apiErr.Err
 	}
 	return err.Error()
+}
+
+func (auth *Auth0AuthApi) sleepFor(delay time.Duration) {
+	if delay <= 0 {
+		return
+	}
+	if auth.sleep != nil {
+		auth.sleep(delay)
+		return
+	}
+	time.Sleep(delay)
 }
 
 func hasToken(tokens *oauth.TokenSet) bool {
@@ -173,13 +187,18 @@ func (auth *Auth0AuthApi) verifyPush(mfaToken string) error {
 		var apiErr *authentication.Error
 		if errors.As(err, &apiErr) {
 			switch apiErr.Err {
-			case "authorization_pending", "slow_down":
+			case "authorization_pending":
 				if attempt == auth.ProviderConfig.MFAPushMaxRetries-1 {
 					break
 				}
-				if delay > 0 {
-					time.Sleep(delay)
+				auth.sleepFor(delay)
+				continue
+			case "slow_down":
+				delay += auth0SlowDownIncrement
+				if attempt == auth.ProviderConfig.MFAPushMaxRetries-1 {
+					break
 				}
+				auth.sleepFor(delay)
 				continue
 			case "invalid_grant", "access_denied", "expired_token":
 				log.Debug().Msgf("Auth0 Push MFA denied: %s", describeAuth0Error(err))
