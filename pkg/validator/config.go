@@ -95,6 +95,11 @@ func (validator *OktaOpenVPNValidator) readConfigFile() error {
 				cfgFile)
 			return errors.New("invalid MFAPushDelaySeconds")
 		}
+		if apiConfig.MFAPushMaxRetries <= 0 {
+			log.Error().Msgf("Invalid MFAPushMaxRetries in \"%s\", it should be greater than 0",
+				cfgFile)
+			return errors.New("invalid MFAPushMaxRetries")
+		}
 		validator.configFile = cfgFile
 		return nil
 	}
