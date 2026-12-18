@@ -40,51 +40,63 @@ func normalizeURL(rawURL string) string {
 	return "https://" + rawURL
 }
 
+func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
+	for _, cert := range certs {
+		if cert.IsCA {
+			continue
+		}
+		// Compute public key base64 digest
+		derPubKey, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
+		if err != nil {
+			return err
+		}
+		pubKeySha := sha256.Sum256(derPubKey)
+		digest := base64.StdEncoding.EncodeToString(pubKeySha[:])
+
+		if !slices.Contains(pins, digest) {
+			log.Error().Msgf("Refusing to authenticate because host %s failed %s\n%s\n%s",
+				host,
+				"a TLS public key pinning check.",
+				"Update your \"pinset.cfg\" file or ",
+				"contact support@okta.com with this error message")
+			return errors.New("server pubkey does not match pinned keys")
+		}
+	}
+	return nil
+}
+
 // Prepare an http client with a safe TLS config
 // validate the server public key against our list of pinned key fingerprint
 func (auth *OktaApiAuth) InitPool() error {
 	log.Trace().Msg("oktaApiAuth.InitPool()")
-	if rawURL, err := url.Parse(normalizeURL(auth.ApiConfig.Url)); err != nil {
+	rawURL, err := url.Parse(normalizeURL(auth.ApiConfig.Url))
+	if err != nil {
 		return err
-	} else {
-		var port string
-		if port = rawURL.Port(); port == "" {
-			port = "443"
-		}
-		// Connect to the server, fetch its public key and validate it against the
-		// base64 digest in pinset slice
-		tcpURL := net.JoinHostPort(rawURL.Hostname(), port)
-		conn, err := tls.DialWithDialer(
-			&net.Dialer{Timeout: 10 * time.Second},
-			"tcp",
-			tcpURL,
-			&tls.Config{InsecureSkipVerify: true})
-		if err != nil {
-			log.Error().Msgf("Error in Dial: %s", err)
-			return err
-		}
-		defer func() { _ = conn.Close() }()
-		certs := conn.ConnectionState().PeerCertificates
-		for _, cert := range certs {
-			if !cert.IsCA {
-				// Compute public key base64 digest
-				derPubKey, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
-				if err != nil {
-					return err
-				}
-				pubKeySha := sha256.Sum256(derPubKey)
-				digest := base64.StdEncoding.EncodeToString([]byte(string(pubKeySha[:])))
+	}
+	host := rawURL.Hostname()
+	if host == "" {
+		return errors.New("invalid Okta API URL: missing hostname")
+	}
 
-				if !slices.Contains(auth.ApiConfig.AssertPin, digest) {
-					log.Error().Msgf("Refusing to authenticate because host %s failed %s\n%s\n%s",
-						rawURL.Hostname(),
-						"a TLS public key pinning check.",
-						"Update your \"pinset.cfg\" file or ",
-						"contact support@okta.com with this error message")
-					return errors.New("server pubkey does not match pinned keys")
-				}
-			}
-		}
+	var port string
+	if port = rawURL.Port(); port == "" {
+		port = "443"
+	}
+	// Connect to the server, fetch its public key and validate it against the
+	// base64 digest in pinset slice
+	tcpURL := net.JoinHostPort(host, port)
+	conn, err := tls.DialWithDialer(
+		&net.Dialer{Timeout: 10 * time.Second},
+		"tcp",
+		tcpURL,
+		&tls.Config{InsecureSkipVerify: true})
+	if err != nil {
+		log.Error().Msgf("Error in Dial: %s", err)
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	if err = checkPinnedCertificates(conn.ConnectionState().PeerCertificates, auth.ApiConfig.AssertPin, host); err != nil {
+		return err
 	}
 
 	tlsCfg := &tls.Config{
@@ -102,6 +114,9 @@ func (auth *OktaApiAuth) InitPool() error {
 			tls.TLS_AES_128_GCM_SHA256,
 			tls.TLS_AES_256_GCM_SHA384,
 			tls.TLS_CHACHA20_POLY1305_SHA256,
+		},
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			return checkPinnedCertificates(cs.PeerCertificates, auth.ApiConfig.AssertPin, host)
 		},
 	}
 	t := &http.Transport{
