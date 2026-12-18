@@ -1,0 +1,11 @@
+{
+  "error": "mfa_required",
+  "error_description": "Multifactor authentication required",
+  "mfa_token": "mfa-token",
+  "mfa_requirements": {
+    "challenge": [
+      {"type": "otp"},
+      {"type": "push-notification"}
+    ]
+  }
+}
