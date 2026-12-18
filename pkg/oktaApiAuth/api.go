@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -52,8 +53,12 @@ func (auth *OktaApiAuth) InitPool() error {
 		}
 		// Connect to the server, fetch its public key and validate it against the
 		// base64 digest in pinset slice
-		tcpURL := fmt.Sprintf("%s:%s", rawURL.Hostname(), port)
-		conn, err := tls.Dial("tcp", tcpURL, &tls.Config{InsecureSkipVerify: true})
+		tcpURL := net.JoinHostPort(rawURL.Hostname(), port)
+		conn, err := tls.DialWithDialer(
+			&net.Dialer{Timeout: 10 * time.Second},
+			"tcp",
+			tcpURL,
+			&tls.Config{InsecureSkipVerify: true})
 		if err != nil {
 			log.Error().Msgf("Error in Dial: %s", err)
 			return err
