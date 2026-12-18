@@ -5,7 +5,7 @@
 LogLevel: INFO
 
 ## MFA provider to use
-## Allowed values: Okta, Duo
+## Allowed values: Okta, Duo, Auth0
 ## (Required)
 Provider: Okta
 
@@ -71,3 +71,33 @@ Skey:
 ## Timeout in seconds for Duo API calls
 ## (Optional, default: 30)
 # Timeout: 30
+
+[Auth0API]
+## Auth0 application client ID and client secret
+## (Required for Auth0)
+# ClientId: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ClientId:
+# ClientSecret: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ClientSecret:
+
+## Auth0 connection realm (uses the password-realm grant when set)
+## (Optional, default: "")
+# Realm: my-connection
+
+## Auth0 API audience
+## (Optional, default: "")
+# Audience: https://api.example.com
+
+## OAuth scope to request
+## (Optional, default: "")
+# Scope: openid profile
+
+## Configure how many retries to poll Auth0 for results of an OOB Push are allowed
+## Must be greater than 0
+## (Optional, default: 20)
+# MFAPushMaxRetries: 20
+
+## Configure how many seconds to wait between Auth0 Push retries
+## Must be greater than 0
+## (Optional, default: 3)
+# MFAPushDelaySeconds: 3
