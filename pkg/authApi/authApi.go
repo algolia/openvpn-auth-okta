@@ -83,9 +83,10 @@ type AuthApi interface {
 	Auth() error
 }
 
-// NormalizeURL ensures the URL has a scheme, defaulting to https.
+// NormalizeURL ensures the URL starts with http:// or https://, defaulting to https.
 func NormalizeURL(rawURL string) string {
-	if strings.Contains(rawURL, "://") {
+	lowerURL := strings.ToLower(rawURL)
+	if strings.HasPrefix(lowerURL, "http://") || strings.HasPrefix(lowerURL, "https://") {
 		return rawURL
 	}
 	return "https://" + rawURL

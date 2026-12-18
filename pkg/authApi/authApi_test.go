@@ -115,6 +115,23 @@ func TestApiInitPool(t *testing.T) {
 	}
 }
 
+func TestNormalizeURL(t *testing.T) {
+	tests := map[string]string{
+		"example.com":           "https://example.com",
+		"example.com:8443":      "https://example.com:8443",
+		"http://example.com":    "http://example.com",
+		"https://example.com":   "https://example.com",
+		"HTTPS://example.com":   "HTTPS://example.com",
+		"https://example.com/a": "https://example.com/a",
+		"example.com/path?q=1":  "https://example.com/path?q=1",
+	}
+	for input, expected := range tests {
+		t.Run(input, func(t *testing.T) {
+			assert.Equal(t, expected, NormalizeURL(input))
+		})
+	}
+}
+
 func TestApiParseError(t *testing.T) {
 	nonWrappedLast := "non-wrapped error for last factor"
 	nonWrapped := "non-wrapped error for first factor"
