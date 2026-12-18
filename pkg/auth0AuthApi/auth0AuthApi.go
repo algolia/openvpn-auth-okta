@@ -298,7 +298,11 @@ func (auth *Auth0AuthApi) Auth() error {
 				return errors.New("Auth0 MFA required without mfa_token")
 			}
 			log.Debug().Msg("Auth0 MFA required")
-			return auth.validateUserMFA(mfaToken)
+			if err := auth.validateUserMFA(mfaToken); err != nil {
+				log.Error().Msgf("%s", err)
+				return err
+			}
+			return nil
 		}
 		log.Error().Msgf("Auth0 authentication failed: %s", describeAuth0Error(err))
 		return fmt.Errorf("Auth0 authentication failed: %s", describeAuth0Error(err))
