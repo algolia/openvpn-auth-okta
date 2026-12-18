@@ -167,9 +167,10 @@ deferred_auth_handler(const char *argv[], const char *envp[])
    */
 
   /* do mighty complicated work that will really take time here... */
-  void *handle;
+  void *handle = NULL;
   char *error;
   char *err_msg = NULL;
+  ArgsOktaAuthValidatorV2* go_args = NULL;
 
   // Load the Golang c-shared lib
   // dlopen is needed here, otherwise Go runtime wont respect alredy set signal handlers
@@ -190,7 +191,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   }
 
   // Allocate the struct needed to store OktaAuthValidatorV2 args
-  ArgsOktaAuthValidatorV2* go_args = (ArgsOktaAuthValidatorV2 *) calloc(1, sizeof(ArgsOktaAuthValidatorV2));
+  go_args = (ArgsOktaAuthValidatorV2 *) calloc(1, sizeof(ArgsOktaAuthValidatorV2));
   if(!go_args)
   {
     err_msg = "Error allocating ArgsOktaAuthValidatorV2 struct";
