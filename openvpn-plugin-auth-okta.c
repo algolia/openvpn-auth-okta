@@ -55,7 +55,7 @@ static plugin_log_t plugin_log = NULL;
  * Our context, where we keep our state.
  */
 
-struct plugin_context {};
+struct plugin_context { char dummy; };
 
 /* module name for plugin_log() */
 static char *MODULE = "openvpn-plugin-auth-okta";
@@ -148,6 +148,7 @@ write_auth_control_file(const char *envp[], const char *value)
 static int
 deferred_auth_handler(const char *argv[], const char *envp[])
 {
+  (void)argv;
   /* we do not want to complicate our lives with having to wait()
    * for child processes (so they are not zombiefied) *and* we MUST NOT
    * fiddle with signal handlers (= shared with openvpn main), so
@@ -201,12 +202,14 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   // Clear any existing error
   dlerror();
 
-  void (*OktaAuthValidator_V2)(ArgsOktaAuthValidatorV2*) = dlsym(handle, "OktaAuthValidatorV2");
+  const void *symbol = dlsym(handle, "OktaAuthValidatorV2");
   if ((error = dlerror()) != NULL)
   {
     err_msg = "Error loading OktaAuthValidatorV2 symbol from lib";
     goto clean_exit;
   }
+  void (*OktaAuthValidator_V2)(ArgsOktaAuthValidatorV2*) = NULL;
+  memcpy(&OktaAuthValidator_V2, &symbol, sizeof(OktaAuthValidator_V2));
 
   // Allocate the struct needed to store OktaAuthValidatorV2 args
   go_args = (ArgsOktaAuthValidatorV2 *) calloc(1, sizeof(ArgsOktaAuthValidatorV2));
@@ -252,6 +255,7 @@ openvpn_plugin_func_v3(const int v3structver,
     struct openvpn_plugin_args_func_in const *args,
     struct openvpn_plugin_args_func_return *ret)
 {
+  (void)ret;
   if (v3structver < OPENVPN_PLUGIN_STRUCTVER_MIN)
   {
     fprintf(stderr, "%s: this plugin is incompatible with the running version of OpenVPN\n", MODULE);
