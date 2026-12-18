@@ -137,14 +137,52 @@ func (auth *Auth0AuthApi) verifyTOTP(mfaToken string) error {
 	return nil
 }
 
+func (auth *Auth0AuthApi) selectPushAuthenticator(mfaToken string) (string, error) {
+	log.Trace().Msg("auth0AuthApi.selectPushAuthenticator()")
+	authenticators, err := auth.auth0Api.MFA.ListAuthenticators(
+		context.Background(),
+		mfaToken,
+		auth.requestOptions()...,
+	)
+	if err != nil {
+		var apiErr *authentication.Error
+		if errors.As(err, &apiErr) {
+			log.Debug().Msgf("Auth0 Push MFA authenticator lookup failed: %s", describeAuth0Error(err))
+			return "", fmt.Errorf("no Auth0 Push MFA available: %s, %w",
+				describeAuth0Error(err),
+				authApi.ErrMFAUnavailable)
+		}
+		return "", fmt.Errorf("Auth0 Push MFA authenticator lookup failed: %w", err)
+	}
+	for _, authenticator := range authenticators {
+		if !authenticator.Active || authenticator.AuthenticatorType != "oob" {
+			continue
+		}
+		channel := authenticator.OOBChannel
+		if channel == "" {
+			// Auth0 still returns the deprecated plural field in authenticator lists.
+			channel = authenticator.OOBChannels //nolint:staticcheck
+		}
+		if channel == "auth0" {
+			return authenticator.ID, nil
+		}
+	}
+	return "", fmt.Errorf("no Auth0 Push MFA available, %w", authApi.ErrMFAUnavailable)
+}
+
 func (auth *Auth0AuthApi) verifyPush(mfaToken string) error {
 	log.Trace().Msg("auth0AuthApi.verifyPush()")
 	log.Info().Msg("Running Auth0 Push MFA")
+	authenticatorID, err := auth.selectPushAuthenticator(mfaToken)
+	if err != nil {
+		return err
+	}
 	challenge, err := auth.auth0Api.MFA.Challenge(
 		context.Background(),
 		mfa.ChallengeRequest{
-			MFAToken:      mfaToken,
-			ChallengeType: "oob",
+			MFAToken:        mfaToken,
+			ChallengeType:   "oob",
+			AuthenticatorID: authenticatorID,
 		},
 		auth.requestOptions()...,
 	)

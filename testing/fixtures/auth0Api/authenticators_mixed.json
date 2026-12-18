@@ -1,0 +1,40 @@
+[
+  {
+    "id": "recovery-code|dev_recovery",
+    "authenticator_type": "recovery-code",
+    "active": true
+  },
+  {
+    "id": "sms|dev_sms",
+    "authenticator_type": "oob",
+    "oob_channels": "sms",
+    "name": "+1 555 0100",
+    "active": true
+  },
+  {
+    "id": "voice|dev_voice",
+    "authenticator_type": "oob",
+    "oob_channels": "voice",
+    "name": "+1 555 0101",
+    "active": true
+  },
+  {
+    "id": "push|dev_push",
+    "authenticator_type": "oob",
+    "oob_channels": "auth0",
+    "name": "John's Device",
+    "active": true
+  },
+  {
+    "id": "push|dev_inactive",
+    "authenticator_type": "oob",
+    "oob_channels": "auth0",
+    "name": "Inactive Device",
+    "active": false
+  },
+  {
+    "id": "totp|dev_totp",
+    "authenticator_type": "otp",
+    "active": true
+  }
+]

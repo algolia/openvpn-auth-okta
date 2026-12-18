@@ -44,6 +44,7 @@ const (
 	passcode      = "987654"
 	ip            = "1.2.3.4"
 	mfaToken      = "mfa-token"
+	pushAuthID    = "push|dev_push"
 )
 
 type auth0Request struct {
@@ -270,15 +271,26 @@ func otpRequest(status int, file string) auth0Request {
 	}
 }
 
+func listAuthenticatorsRequest(status int, file string) auth0Request {
+	return auth0Request{
+		method:       http.MethodGet,
+		path:         "/mfa/authenticators",
+		headers:      map[string]string{"Authorization": "Bearer " + mfaToken, "auth0-forwarded-for": ip},
+		httpStatus:   status,
+		responseFile: file,
+	}
+}
+
 func challengeRequest(status int, file string) auth0Request {
 	return auth0Request{
 		method: http.MethodPost,
 		path:   "/mfa/challenge",
 		jsonPayload: map[string]string{
-			"mfa_token":      mfaToken,
-			"challenge_type": "oob",
-			"client_id":      clientID,
-			"client_secret":  clientSecret,
+			"mfa_token":        mfaToken,
+			"challenge_type":   "oob",
+			"authenticator_id": pushAuthID,
+			"client_id":        clientID,
+			"client_secret":    clientSecret,
 		},
 		headers:      map[string]string{"auth0-forwarded-for": ip},
 		httpStatus:   status,
@@ -330,6 +342,7 @@ func TestAuth0AuthMFA(t *testing.T) {
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
 				otpRequest(http.StatusForbidden, "otp_invalid.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusOK, "challenge_oob.json"),
 				oobRequest(http.StatusBadRequest, "oob_pending.json"),
 				oobRequest(http.StatusOK, "oob_success.json"),
@@ -341,6 +354,7 @@ func TestAuth0AuthMFA(t *testing.T) {
 			expectedSleeps: []time.Duration{time.Second, 6 * time.Second, 6 * time.Second},
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusOK, "challenge_oob.json"),
 				oobRequest(http.StatusBadRequest, "oob_pending.json"),
 				oobRequest(http.StatusBadRequest, "oob_slow_down.json"),
@@ -349,17 +363,27 @@ func TestAuth0AuthMFA(t *testing.T) {
 			},
 		},
 		{
-			testName: "Push MFA success without passcode",
+			testName: "Push MFA selects active push authenticator from mixed enrollment",
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusOK, "challenge_oob.json"),
 				oobRequest(http.StatusOK, "oob_success.json"),
 			},
 		},
 		{
+			testName: "Push MFA unavailable without active push authenticator",
+			requests: []auth0Request{
+				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_empty.json"),
+			},
+			errIs: authApi.ErrMFAUnavailable,
+		},
+		{
 			testName: "Push MFA denied",
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusOK, "challenge_oob.json"),
 				oobRequest(http.StatusBadRequest, "oob_denied.json"),
 			},
@@ -369,6 +393,7 @@ func TestAuth0AuthMFA(t *testing.T) {
 			testName: "Push MFA requires binding code",
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusOK, "challenge_prompt.json"),
 			},
 			errIs: authApi.ErrPushFailed,
@@ -377,6 +402,7 @@ func TestAuth0AuthMFA(t *testing.T) {
 			testName: "Push MFA unavailable",
 			requests: []auth0Request{
 				loginRequest(http.StatusForbidden, "mfa_required.json"),
+				listAuthenticatorsRequest(http.StatusOK, "authenticators_mixed.json"),
 				challengeRequest(http.StatusBadRequest, "challenge_error.json"),
 			},
 			errIs: authApi.ErrMFAUnavailable,
