@@ -42,7 +42,7 @@ func (validator *OktaOpenVPNValidator) parsePassword() {
 		if len(separator) == 1 && idx[0]-1 > 0 && userConfig.Password[idx[0]-1] == separator[0] {
 			userConfig.Passcode = userConfig.Password[idx[0]:]
 			userConfig.Password = userConfig.Password[0 : idx[0]-1]
-		} else if len(separator) == 0 {
+		} else if len(separator) == 0 && idx[0] > 0 {
 			userConfig.Passcode = userConfig.Password[idx[0]:]
 			userConfig.Password = userConfig.Password[0:idx[0]]
 		} else {
