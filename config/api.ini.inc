@@ -38,10 +38,12 @@ Token:
 # MFARequired: True
 
 ## Configure how many retries to poll Okta for results of an Okta Verify Push are allowed
+## Must be greater than 0
 ## (Optional, default: 20)
 # MFAPushMaxRetries: 20
 
 ## Configure how many seconds to wait between Okta Verify Push retries
+## Must be greater than 0
 ## (Optional, default: 3)
 # MFAPushDelaySeconds: 3
 

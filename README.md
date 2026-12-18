@@ -1,9 +1,8 @@
 ![Release](https://img.shields.io/github/v/release/algolia/openvpn-auth-okta.svg)
 ![Go version](https://img.shields.io/github/go-mod/go-version/algolia/openvpn-auth-okta.svg)
 [![Go Reference](https://pkg.go.dev/badge/gopkg.in/algolia/openvpn-auth-okta.v2.svg)](https://pkg.go.dev/gopkg.in/algolia/openvpn-auth-okta.v2)
-![CI status](https://circleci.com/gh/algolia/openvpn-auth-okta/tree/v2.svg?style=shield)
+![CI status](https://github.com/algolia/openvpn-auth-okta/actions/workflows/ci.yml/badge.svg)
 ![Coverage](https://img.shields.io/badge/Coverage-97.3%25-brightgreen)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/66b5143777dc441993ebfcea172e0626)](https://app.codacy.com/gh/algolia/openvpn-auth-okta/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 
 # Introduction
@@ -21,7 +20,7 @@ The plugin requires that OpenVPN Community Edition to be configured or used in o
 2. By default, OpenVPN clients *must* authenticate using client SSL certificates.
 3. If authenticating requires MFA, the end user will authenticate by appending their six-digit MFA TOTP to the end of its password or by validating Push notifications.
 
-For TOTP, if a user's password is `correcthorsebatterystaple` and their six-digit MFA TOTP is `123456`, he should use `correcthorsebatterystaple123456` as the password for their OpenVPN client
+For TOTP, if a user's password is `correcthorsebatterystaple` and their six-digit MFA TOTP is `123456`, the user should use `correcthorsebatterystaple123456` as the password for their OpenVPN client. You can also set `PasscodeSeparator` (a single character) to require a separator between the password and the TOTP, for example `correcthorsebatterystaple|123456`.
 
 # Installation
 
@@ -54,7 +53,7 @@ Choose the proper instructions for your Linux distribution [here](https://softwa
 Build requirements:
 
 - gcc
-- golang (>= 1.23)
+- golang (>= 1.26)
 - make
 
 If you have a default OpenVPN setup, where plugins are stored in `/usr/lib/openvpn/plugins` and configuration files are stored in `/etc/okta-auth-validator`, then you can use the `make install` command to install the Okta OpenVPN plugin:
@@ -70,7 +69,7 @@ sudo make install
 Build requirements:
 
 - gcc
-- golang (>= 1.23)
+- golang (>= 1.26)
 - make
 
 Compile the plugin from this directory using this command:
@@ -120,7 +119,9 @@ sudo $EDITOR /etc/okta-auth-validator/api.ini
 ```
 > :warning: As this file contains your Okta token, please ensure it has limited permissions (should only be readable by root or the user running OpenVPN) !
 
-See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v2/api.ini.inc) for configuration options.
+See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v2/config/api.ini.inc) for configuration options.
+
+`MFAPushMaxRetries` and `MFAPushDelaySeconds` must both be greater than `0`. `PasscodeSeparator` must be empty or a single character long.
 
 ## Configure OpenVPN to use the C `Shared Object Plugin`
 
@@ -156,6 +157,8 @@ sudo systemd-tmpfiles  --create /etc/tmpfiles.d/openvpn-tmp.conf
 auth-user-pass-verify /usr/bin/okta-auth-validator via-env
 tmp-dir "/etc/openvpn/tmp"
 ```
+
+When `AllowUntrustedUsers` is `false` (the default), the client certificate `common_name` is used as the Okta username in both `via-env` and `via-file` modes. Enable `AllowUntrustedUsers` only if client-supplied usernames should be trusted. The client IP from OpenVPN's `untrusted_ip` environment variable is forwarded to Okta as `X-Forwarded-For` in both modes.
 
 Please check the OpenVPN [manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-0/#options) for security considerations regarding this mode.
 
