@@ -90,6 +90,11 @@ func (validator *OktaOpenVPNValidator) readConfigFile() error {
 				cfgFile)
 			return errors.New("invalid passcode separator")
 		}
+		if apiConfig.MFAPushDelaySeconds <= 0 {
+			log.Error().Msgf("Invalid MFAPushDelaySeconds in \"%s\", it should be greater than 0",
+				cfgFile)
+			return errors.New("invalid MFAPushDelaySeconds")
+		}
 		validator.configFile = cfgFile
 		return nil
 	}
