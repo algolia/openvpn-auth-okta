@@ -351,3 +351,21 @@ func TestWriteControlFile(t *testing.T) {
 		})
 	}
 }
+
+func TestSetupFailureWritesControlFile(t *testing.T) {
+	_, _ = os.Create(controlFile)
+	_ = os.Chmod(controlFile, 0600)
+	defer func() { _ = os.Remove(controlFile) }()
+
+	setEnv(setupEnv)
+	defer unsetEnv(setupEnv)
+
+	v := New("INFO")
+	v.configFile = "../../testing/fixtures/validator/invalid_url.ini"
+	v.pinsetFile = "../../testing/fixtures/validator/valid.cfg"
+	assert.False(t, v.Setup(true, nil, nil))
+
+	ctrlValue, err := os.ReadFile(controlFile)
+	assert.NoError(t, err)
+	assert.Equal(t, "0", string(ctrlValue))
+}

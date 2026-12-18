@@ -109,7 +109,10 @@ func (validator *OktaOpenVPNValidator) Setup(deferred bool, args []string, plugi
 	}
 	validator.parsePassword()
 	if err := validator.api.InitPool(); err != nil {
-		log.Error().Msg("Initpool failure")
+		log.Error().Msgf("InitPool failure: %s", err)
+		if deferred {
+			validator.WriteControlFile()
+		}
 		return false
 	}
 	validator.setLogUser()
