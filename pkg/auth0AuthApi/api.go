@@ -12,11 +12,27 @@ package auth0AuthApi
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/auth0/go-auth0/authentication"
 	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
+
+// sdkDomain extracts the canonical Auth0 domain for the SDK without a trailing
+// slash or path, which would otherwise produce a double-slash issuer and JWKS URL.
+func sdkDomain(rawURL string) (string, error) {
+	u, err := url.Parse(authApi.NormalizeURL(rawURL))
+	if err != nil {
+		return "", err
+	}
+	if u.Host == "" {
+		return "", errors.New("invalid Auth0 URL: missing hostname")
+	}
+	return u.Host, nil
+}
 
 // Setup prepares the pinned HTTP client and the Auth0 Authentication API client.
 func (auth *Auth0AuthApi) Setup() error {
@@ -29,9 +45,14 @@ func (auth *Auth0AuthApi) Setup() error {
 		auth.pool = pool
 	}
 
+	domain, err := sdkDomain(auth.ApiConfig.Url)
+	if err != nil {
+		return err
+	}
+
 	auth0Api, err := authentication.New(
 		context.Background(),
-		auth.ApiConfig.Url,
+		domain,
 		authentication.WithClient(auth.pool),
 		authentication.WithClientID(auth.ProviderConfig.ClientId),
 		authentication.WithClientSecret(auth.ProviderConfig.ClientSecret),
