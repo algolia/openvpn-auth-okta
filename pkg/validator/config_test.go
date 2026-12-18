@@ -72,6 +72,12 @@ func TestReadConfigFile(t *testing.T) {
 			"set field \"MFAPushDelaySeconds\": strconv.ParseInt: parsing \"toto\": invalid syntax",
 		},
 		{
+			"Invalid config file - invalid push delay - failure",
+			"../../testing/fixtures/validator/invalid_okta_push_delay.ini",
+			"",
+			"invalid MFAPushDelaySeconds",
+		},
+		{
 			"Invalid config file - invalid Duo config type - failure",
 			"../../testing/fixtures/validator/invalid8.ini",
 			"",

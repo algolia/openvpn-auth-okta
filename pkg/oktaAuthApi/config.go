@@ -34,5 +34,9 @@ func (auth *OktaAuthApi) ParseConfig(cfg *ini.File) error {
 		log.Error().Msg("Missing Okta Token parameter")
 		return errors.New("missing param Okta Token")
 	}
+	if auth.ProviderConfig.MFAPushDelaySeconds <= 0 {
+		log.Error().Msg("Invalid MFAPushDelaySeconds, it should be greater than 0")
+		return errors.New("invalid MFAPushDelaySeconds")
+	}
 	return nil
 }
