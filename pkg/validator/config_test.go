@@ -78,6 +78,12 @@ func TestReadConfigFile(t *testing.T) {
 			"invalid MFAPushDelaySeconds",
 		},
 		{
+			"Invalid config file - invalid push max retries - failure",
+			"../../testing/fixtures/validator/invalid_okta_push_max_retries.ini",
+			"",
+			"invalid MFAPushMaxRetries",
+		},
+		{
 			"Invalid config file - invalid Duo config type - failure",
 			"../../testing/fixtures/validator/invalid8.ini",
 			"",
@@ -148,6 +154,12 @@ func TestLoadPinset(t *testing.T) {
 		{
 			"Valid pinset file - success",
 			"../../testing/fixtures/validator/valid-okta.cfg",
+			"",
+			"",
+		},
+		{
+			"Valid pinset with whitespace - success",
+			"../../testing/fixtures/validator/valid_whitespace_pinset.cfg",
 			"",
 			"",
 		},
