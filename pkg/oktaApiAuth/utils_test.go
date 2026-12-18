@@ -118,6 +118,20 @@ func TestCheckAllowedGroups(t *testing.T) {
 			"",
 		},
 		{
+			"Member of AllowedGroups with spaces - success",
+			[]authRequest{
+				{
+					fmt.Sprintf("/api/v1/users/%s/groups", username),
+					map[string]string{"username": username, "password": password},
+					http.StatusOK,
+					"groups.json",
+				},
+			},
+			"test2, Cloud App Users",
+			token,
+			"",
+		},
+		{
 			"Not member of AllowedGroups - failure",
 			[]authRequest{
 				{
