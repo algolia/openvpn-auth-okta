@@ -25,6 +25,7 @@ type poolTest struct {
 	testName string
 	host     string
 	port     string
+	rawURL   string
 	pinset   []string
 	errMsg   string
 }
@@ -77,14 +78,23 @@ func TestInitPool(t *testing.T) {
 			"Test valid pinset",
 			tlsHost,
 			tlsPort,
+			"",
 			[]string{validPinset},
 			"",
 		},
-
+		{
+			"Test valid pinset without scheme",
+			"",
+			"",
+			fmt.Sprintf("%s:%s", tlsHost, tlsPort),
+			[]string{validPinset},
+			"",
+		},
 		{
 			"Test invalid pinset",
 			tlsHost,
 			tlsPort,
+			"",
 			[]string{invalidPinset},
 			"server pubkey does not match pinned keys",
 		},
@@ -93,6 +103,7 @@ func TestInitPool(t *testing.T) {
 			"Test unreachable host",
 			tlsHost,
 			"1444",
+			"",
 			[]string{},
 			fmt.Sprintf("dial tcp %s:1444: connect: connection refused", tlsHost),
 		},
@@ -101,6 +112,7 @@ func TestInitPool(t *testing.T) {
 			"Test invalid url",
 			invalidHost,
 			tlsPort,
+			"",
 			[]string{},
 			invalidHostErr,
 		},
@@ -113,8 +125,12 @@ func TestInitPool(t *testing.T) {
 	time.Sleep(1 * time.Second)
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
+			rawURL := test.rawURL
+			if rawURL == "" {
+				rawURL = fmt.Sprintf("https://%s:%s", test.host, test.port)
+			}
 			a := New()
-			a.ApiConfig.Url = fmt.Sprintf("https://%s:%s", test.host, test.port)
+			a.ApiConfig.Url = rawURL
 			a.ApiConfig.AssertPin = test.pinset
 			err := a.InitPool()
 			if test.errMsg == "" {
@@ -211,6 +227,23 @@ func TestOktaReq(t *testing.T) {
 					assert.EqualError(t, err, test.errMsg)
 				}
 			}
+		})
+	}
+}
+
+func TestNormalizeURL(t *testing.T) {
+	tests := map[string]string{
+		"example.com":           "https://example.com",
+		"example.com:8443":      "https://example.com:8443",
+		"http://example.com":    "http://example.com",
+		"https://example.com":   "https://example.com",
+		"HTTPS://example.com":   "HTTPS://example.com",
+		"https://example.com/a": "https://example.com/a",
+		"example.com/path?q=1":  "https://example.com/path?q=1",
+	}
+	for input, expected := range tests {
+		t.Run(input, func(t *testing.T) {
+			assert.Equal(t, expected, normalizeURL(input))
 		})
 	}
 }
