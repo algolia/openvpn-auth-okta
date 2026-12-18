@@ -40,7 +40,7 @@ var (
 // Contains the configuration for the Okta API connection
 // Those configuration options are read from api.ini
 type APIConfig struct {
-	// For now, should be either Duo or Okta
+	// Should be either Okta, Duo or Auth0
 	Provider string
 
 	// auth API server url, ie https://example.oktapreview.com
@@ -54,7 +54,7 @@ type APIConfig struct {
 	// A list of valid SSL public key fingerprint to validate the auth API server certificate against
 	AssertPin []string
 
-	// Is MFA Required for all users. If yes and Okta authenticates the user without MFA (not configured)
+	// Is MFA Required for all users. If yes and the provider authenticates the user without MFA (not configured)
 	// the validator will reject it.
 	MFARequired bool // default: false
 
@@ -64,7 +64,7 @@ type APIConfig struct {
 	// If a passcode is provided and TOTP MFA fails, try Push MFA
 	TOTPFallbackToPush bool // default: false
 
-	// Character used as separator between VPN password and Okta passcode
+	// Character used as separator between VPN password and MFA passcode
 	PasscodeSeparator string
 }
 

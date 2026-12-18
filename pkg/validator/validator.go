@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/auth0AuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
@@ -24,6 +25,7 @@ import (
 
 type OktaAuthApi = oktaAuthApi.OktaAuthApi
 type DuoAuthApi = duoAuthApi.DuoAuthApi
+type Auth0AuthApi = auth0AuthApi.Auth0AuthApi
 
 type OpenVPNValidator struct {
 	configFile      string
