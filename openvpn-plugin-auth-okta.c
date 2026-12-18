@@ -62,6 +62,7 @@ static char *MODULE = "openvpn-plugin-auth-okta";
 
 /* Require a minimum OpenVPN Plugin API */
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_min_version_required_v1()
 {
   return OPENVPN_PLUGIN_VERSION_MIN;
@@ -69,6 +70,7 @@ openvpn_plugin_min_version_required_v1()
 
 /* use v3 functions so we can use openvpn's logging and base64 etc. */
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_open_v3(const int v3structver,
     struct openvpn_plugin_args_open_in const *args,
     struct openvpn_plugin_args_open_return *ret)
@@ -184,7 +186,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
 
   /* do mighty complicated work that will really take time here... */
   void *handle = NULL;
-  char *error;
+  const char *error;
   char *err_msg = NULL;
   ArgsOktaAuthValidatorV2* go_args = NULL;
 
@@ -245,6 +247,7 @@ clean_exit:
 }
 
 OPENVPN_EXPORT int
+// cppcheck-suppress unusedFunction
 openvpn_plugin_func_v3(const int v3structver,
     struct openvpn_plugin_args_func_in const *args,
     struct openvpn_plugin_args_func_return *ret)
@@ -256,7 +259,6 @@ openvpn_plugin_func_v3(const int v3structver,
   }
   const char **argv = args->argv;
   const char **envp = args->envp;
-  struct plugin_context *context = (struct plugin_context *) args->handle;
   switch (args->type)
   {
     case OPENVPN_PLUGIN_AUTH_USER_PASS_VERIFY:
@@ -269,6 +271,7 @@ openvpn_plugin_func_v3(const int v3structver,
 }
 
 OPENVPN_EXPORT void
+// cppcheck-suppress unusedFunction
 openvpn_plugin_close_v1(openvpn_plugin_handle_t handle)
 {
   struct plugin_context *context = (struct plugin_context *) handle;
