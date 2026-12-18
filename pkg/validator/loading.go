@@ -65,19 +65,28 @@ func (validator *OpenVPNValidator) loadViaFile(path string) error {
 	username := viaFileInfos[0]
 	password := viaFileInfos[1]
 
+	apiConfig := validator.api.GetApiConfig()
+	commonName := os.Getenv("common_name")
+	if commonName != "" && !apiConfig.AllowUntrustedUsers {
+		validator.usernameTrusted = true
+		username = commonName
+	}
+
 	if !checkUsernameFormat(username) {
 		log.Error().Msg("Username or CN invalid format")
 		return errors.New("invalid CN or username format")
 	}
 
-	apiConfig := validator.api.GetApiConfig()
-	validator.usernameTrusted = true
+	if apiConfig.AllowUntrustedUsers {
+		validator.usernameTrusted = true
+	}
 	if apiConfig.UsernameSuffix != "" && !strings.Contains(username, "@") {
 		username = fmt.Sprintf("%s@%s", username, apiConfig.UsernameSuffix)
 	}
 	userConfig := validator.api.GetUserConfig()
 	userConfig.Username = username
 	userConfig.Password = password
+	userConfig.ClientIp = getEnv("untrusted_ip", "")
 	return nil
 }
 
