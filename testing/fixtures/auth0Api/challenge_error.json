@@ -1,0 +1,4 @@
+{
+  "error": "unsupported_challenge_type",
+  "error_description": "No OOB authenticator is enrolled."
+}

@@ -1,0 +1,4 @@
+{
+  "error": "authorization_pending",
+  "error_description": "Authorization pending: please repeat the request in a few seconds."
+}

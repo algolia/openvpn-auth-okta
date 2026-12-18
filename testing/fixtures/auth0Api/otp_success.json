@@ -1,0 +1,5 @@
+{
+  "access_token": "mfa-access-token",
+  "token_type": "Bearer",
+  "expires_in": 86400
+}
