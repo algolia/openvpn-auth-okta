@@ -1,5 +1,5 @@
 Name: openvpn-auth-okta
-Version: 2.9.1
+Version: 2.9.3
 Release: 1%{?dist}
 Summary: Go programming language
 Group: Productivity/Networking/Security
@@ -86,6 +86,17 @@ make DESTDIR=%{buildroot} LIB_PREFIX=%{_libdir} install
 
 
 %changelog
+* Fri Dec 18 2026 Jeremy JACQUE <jeremy.jacque@algolia.com> - 2.9.3-1
+- chore(deps): bump github.com/phuslu/log from 1.0.138 to 1.0.139
+- fix(oktaApiAuth): normalize scheme-less URLs including host:port
+- fix(oktaApiAuth): handle URL parsing errors in oktaReq
+- fix(validator): do not split six-digit passwords as passcodes
+- build(packaging): require Go 1.26 for package builds
+- fix(openvpn-plugin): initialize args pointer before error paths
+- fix(validator): write control file and log error on InitPool failure
+- fix(oktaApiAuth): trim spaces in AllowedGroups entries
+- fix(validator): remove comment lines from pinset files
+
 * Mon Dec 01 2025 Jeremy JACQUE <jeremy.jacque@algolia.com> - 2.9.1-1
 - chore(deps): bump github.com/stretchr/testify from 1.10.0 to 1.11.1
 - chore(deps): bump github.com/phuslu/log from 1.0.119 to 1.0.120
