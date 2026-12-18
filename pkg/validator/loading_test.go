@@ -122,6 +122,49 @@ func unsetEnv(e map[string]string) {
 	}
 }
 
+func TestLoadViaFileTrustAndClientIP(t *testing.T) {
+	t.Run("CommonName overrides untrusted via-file username", func(t *testing.T) {
+		t.Setenv("common_name", "dade.murphy2")
+		t.Setenv("untrusted_ip", "1.2.3.4")
+
+		v := New()
+		v.api.ApiConfig.UsernameSuffix = "example.com"
+		err := v.loadViaFile("../../testing/fixtures/validator/valid_viafile.cfg")
+
+		assert.NoError(t, err)
+		assert.True(t, v.usernameTrusted)
+		assert.Equal(t, "dade.murphy2@example.com", v.api.UserConfig.Username)
+		assert.Equal(t, "1.2.3.4", v.api.UserConfig.ClientIp)
+	})
+
+	t.Run("AllowUntrustedUsers trusts via-file username", func(t *testing.T) {
+		t.Setenv("common_name", "dade.murphy2")
+		t.Setenv("untrusted_ip", "1.2.3.4")
+
+		v := New()
+		v.api.ApiConfig.AllowUntrustedUsers = true
+		err := v.loadViaFile("../../testing/fixtures/validator/valid_viafile.cfg")
+
+		assert.NoError(t, err)
+		assert.True(t, v.usernameTrusted)
+		assert.Equal(t, "dade.murphy", v.api.UserConfig.Username)
+		assert.Equal(t, "1.2.3.4", v.api.UserConfig.ClientIp)
+	})
+
+	t.Run("No CommonName leaves via-file username untrusted", func(t *testing.T) {
+		t.Setenv("common_name", "")
+		t.Setenv("untrusted_ip", "1.2.3.4")
+
+		v := New()
+		err := v.loadViaFile("../../testing/fixtures/validator/valid_viafile.cfg")
+
+		assert.NoError(t, err)
+		assert.False(t, v.usernameTrusted)
+		assert.Equal(t, "dade.murphy", v.api.UserConfig.Username)
+		assert.Equal(t, "1.2.3.4", v.api.UserConfig.ClientIp)
+	})
+}
+
 func TestLoadEnvVars(t *testing.T) {
 	tests := []testEnvVar{
 		{
