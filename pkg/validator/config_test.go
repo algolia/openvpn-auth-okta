@@ -66,6 +66,12 @@ func TestReadConfigFile(t *testing.T) {
 			"invalid MFAPushDelaySeconds",
 		},
 		{
+			"Invalid push max retries in config file - failure",
+			"../../testing/fixtures/validator/invalid_push_max_retries.ini",
+			"",
+			"invalid MFAPushMaxRetries",
+		},
+		{
 			"Missing config file - failure",
 			"MISSING",
 			"",
