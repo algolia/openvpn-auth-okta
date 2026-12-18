@@ -35,6 +35,12 @@ type errorTest struct {
 	errMsg      string
 }
 
+func TestCheckPinnedCertificatesNoCertificate(t *testing.T) {
+	assert.EqualError(t,
+		checkPinnedCertificates(nil, []string{OAtest.TLSValidPinset}, OAtest.TLSHost),
+		"no server certificate public key to pin")
+}
+
 func TestApiInitPool(t *testing.T) {
 	invalidHost := "invalid{host"
 	invalidHostErr := fmt.Sprintf("parse \"https://%s:%s\": invalid character \"{\" in host name",
