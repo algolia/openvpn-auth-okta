@@ -33,7 +33,7 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 		if code != 200 && code != 202 {
 			var authResErr ErrorResponse
 			if err = json.Unmarshal(apiRes, &authResErr); err == nil {
-				if err = responseValidator.Struct(authResErr); err == nil {
+				if err = responseValidator().Struct(authResErr); err == nil {
 					log.Error().Msgf("error fetching user's group list: %s", authResErr.Summary)
 				}
 			}
@@ -47,7 +47,7 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 		}
 
 		var groups = OktaGroups{Groups: groupRes}
-		if err = responseValidator.Struct(groups); err != nil {
+		if err = responseValidator().Struct(groups); err != nil {
 			log.Error().Msgf("Error unmarshaling Okta API response: %s", err)
 			return errors.New("invalid group list return by API")
 		}
@@ -108,7 +108,7 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 
 		var preAuthResErr ErrorResponse
 		if err = json.Unmarshal(apiRes, &preAuthResErr); err == nil {
-			if err = responseValidator.Struct(preAuthResErr); err == nil {
+			if err = responseValidator().Struct(preAuthResErr); err == nil {
 				log.Warn().Msgf("pre-authentication failed: %s", preAuthResErr.Summary)
 				return PreAuthResponse{}, errors.New("pre-authentication failed")
 			}
@@ -121,7 +121,7 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 		return PreAuthResponse{}, err
 	}
 
-	if err = responseValidator.Struct(preAuthRes); err != nil {
+	if err = responseValidator().Struct(preAuthRes); err != nil {
 		log.Error().Msgf("Error unmarshaling Okta API response: %s", err)
 		return PreAuthResponse{}, err
 	}
