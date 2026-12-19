@@ -97,10 +97,10 @@ type testControlFile struct {
 	errMsg   string
 }
 
-func TestRemoveComments(t *testing.T) {
-	input := []string{"# comment", "  # indented comment", "abcdef", "a#b"}
+func TestParsePinset(t *testing.T) {
+	input := []byte("# comment\n  # indented comment\nabcdef\n\na#b\n")
 	expected := []string{"abcdef", "a#b"}
-	assert.Equal(t, expected, removeComments(input))
+	assert.Equal(t, expected, parsePinset(input))
 }
 
 func TestCheckUsernameFormat(t *testing.T) {

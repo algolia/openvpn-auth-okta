@@ -29,7 +29,6 @@ const passcodeLen int = 6
 var (
 	passcodeRegex = regexp.MustCompile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
 	usernameRegex = regexp.MustCompile(`^([[:alnum:]]|[_\-\.@])*$`)
-	commentRegex  = regexp.MustCompile(`^[[:blank:]]*#`)
 )
 
 // Parse the password looking for an TOTP
@@ -120,17 +119,6 @@ func removeEmptyStrings(s []string) []string {
 	var r []string
 	for _, str := range s {
 		if str != "" {
-			r = append(r, str)
-		}
-	}
-	return r
-}
-
-// remove all comments from string slice
-func removeComments(s []string) []string {
-	var r []string
-	for _, str := range s {
-		if !commentRegex.MatchString(str) {
 			r = append(r, str)
 		}
 	}

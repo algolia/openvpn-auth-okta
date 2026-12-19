@@ -175,14 +175,21 @@ func (validator *OpenVPNValidator) loadPinset() error {
 			return err
 		}
 
-		pinsetArray := strings.Split(string(pinset), "\n")
-		for i := range pinsetArray {
-			pinsetArray[i] = strings.TrimSpace(pinsetArray[i])
-		}
-		cleanPinset := removeComments(removeEmptyStrings(pinsetArray))
-		validator.api.GetApiConfig().AssertPin = cleanPinset
+		validator.api.GetApiConfig().AssertPin = parsePinset(pinset)
 		validator.pinsetFile = pinsetFile
 		return nil
 	}
 	return errors.New("no pinset file found")
+}
+
+func parsePinset(content []byte) []string {
+	var pins []string
+	for line := range strings.SplitSeq(string(content), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		pins = append(pins, line)
+	}
+	return pins
 }
