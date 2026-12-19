@@ -312,6 +312,13 @@ func TestCognitoAuthLogin(t *testing.T) {
 			},
 			errMsg: "cognito authentication failed: InternalErrorException: Internal server error.",
 		},
+		{
+			testName: "Login response without token is rejected",
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "empty_auth_result.json"),
+			},
+			errMsg: "cognito authentication returned no token",
+		},
 	}
 	commonCognitoTest(authTests, t)
 }
@@ -372,6 +379,41 @@ func TestCognitoAuthMFA(t *testing.T) {
 			errMsg: "cognito TOTP MFA failed: LimitExceededException: Limit exceeded.",
 		},
 		{
+			testName: "TOTP MFA enrollment required by API",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusBadRequest, "EnableSoftwareTokenMFAException", "enable_totp_mfa.json"),
+			},
+			errIs: authApi.ErrEnrollNeeded,
+		},
+		{
+			testName: "TOTP MFA challenge without session",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required_no_session.json"),
+			},
+			errIs: authApi.ErrTOTPFailed,
+		},
+		{
+			testName: "TOTP MFA response without token",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusOK, "", "empty_auth_result.json"),
+			},
+			errIs: authApi.ErrTOTPFailed,
+		},
+		{
+			testName: "TOTP MFA response requesting MFA setup",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusOK, "", "mfa_setup.json"),
+			},
+			errIs: authApi.ErrEnrollNeeded,
+		},
+		{
 			testName: "TOTP MFA required without passcode",
 			requests: []cognitoRequest{
 				initiateRequest(http.StatusOK, "", "mfa_required.json"),
@@ -391,6 +433,27 @@ func TestCognitoAuthMFA(t *testing.T) {
 				initiateRequest(http.StatusOK, "", "sms_mfa.json"),
 			},
 			errIs: authApi.ErrMFAUnavailable,
+		},
+		{
+			testName: "Email OTP unsupported",
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "email_otp.json"),
+			},
+			errIs: authApi.ErrMFAUnavailable,
+		},
+		{
+			testName: "Unknown challenge rejected",
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "unknown_challenge.json"),
+			},
+			errMsg: "cognito authentication failed: unsupported challenge CUSTOM_CHALLENGE",
+		},
+		{
+			testName: "New password required",
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "new_password_required.json"),
+			},
+			errMsg: "cognito authentication failed: new password required",
 		},
 		{
 			testName: "Select MFA type then TOTP success",
@@ -415,6 +478,34 @@ func TestCognitoAuthMFA(t *testing.T) {
 				initiateRequest(http.StatusOK, "", "select_mfa_type_no_totp.json"),
 			},
 			errIs: authApi.ErrMFAUnavailable,
+		},
+		{
+			testName: "Select MFA type authorization failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type.json"),
+				selectMfaRequest(http.StatusBadRequest, "NotAuthorizedException", "invalid_credentials.json"),
+			},
+			errIs: authApi.ErrMFAUnavailable,
+		},
+		{
+			testName: "Select MFA type API failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type.json"),
+				selectMfaRequest(http.StatusInternalServerError, "InternalErrorException", "server_error.json"),
+			},
+			errMsg: "cognito MFA selection failed: InternalErrorException: Internal server error.",
+		},
+		{
+			testName:    "Select MFA type returning tokens when MFA required",
+			mfaRequired: true,
+			passcode:    passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type.json"),
+				selectMfaRequest(http.StatusOK, "", "auth_success.json"),
+			},
+			errIs: authApi.ErrMFARequired,
 		},
 	}
 	commonCognitoTest(authTests, t)
@@ -446,6 +537,18 @@ func TestCognitoSetupFailsClosed(t *testing.T) {
 			url:     cognitoEndpoint + "/some/path",
 			region:  region,
 			wantErr: "must not contain a path",
+		},
+		{
+			name:    "URL with query rejected",
+			url:     cognitoEndpoint + "?foo=bar",
+			region:  region,
+			wantErr: "must not contain a path, query",
+		},
+		{
+			name:    "URL with user info rejected",
+			url:     "https://user@127.0.0.1:" + testTLSPort,
+			region:  region,
+			wantErr: "must not contain a path, query",
 		},
 		{
 			name:    "Missing region",
