@@ -19,6 +19,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -28,7 +29,9 @@ import (
 
 const maxAPIResponseSize = 1 << 20
 
-var responseValidator = validator.New(validator.WithRequiredStructEnabled())
+var responseValidator = sync.OnceValue(func() *validator.Validate {
+	return validator.New(validator.WithRequiredStructEnabled())
+})
 
 func (auth *OktaAuthApi) Setup() (err error) {
 	auth.pool, err = auth.ApiConfig.ApiInitPool()
@@ -171,7 +174,7 @@ func parseAuthResponse(apiRes []byte) (AuthResponse, error) {
 		return AuthResponse{}, fmt.Errorf("error unmarshaling Okta API response: %w", err)
 	}
 
-	err = responseValidator.Struct(authRes)
+	err = responseValidator().Struct(authRes)
 	if err != nil {
 		return AuthResponse{}, fmt.Errorf("error unmarshaling Okta API response: %w", err)
 	}
@@ -190,7 +193,7 @@ func (auth *OktaAuthApi) doAuthFirstStep(factor AuthFactor, stateToken string, f
 		var errorSummary string
 
 		if err = json.Unmarshal(apiRes, &authResErr); err == nil {
-			err = responseValidator.Struct(authResErr)
+			err = responseValidator().Struct(authResErr)
 			if err == nil {
 				if len(authResErr.Causes) > 0 {
 					errorSummary = authResErr.Causes[0].Summary
