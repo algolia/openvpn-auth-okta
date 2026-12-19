@@ -47,6 +47,8 @@ func validateHTTPSURL(u *url.URL) error {
 	return nil
 }
 
+var errRedirectNotAllowed = errors.New("redirects are not allowed")
+
 func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
 	checked := false
 	for _, cert := range certs {
@@ -145,6 +147,9 @@ func (auth *OktaApiAuth) InitPool() error {
 	auth.pool = &http.Client{
 		Timeout:   10 * time.Second,
 		Transport: t,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return errRedirectNotAllowed
+		},
 	}
 	return nil
 }
