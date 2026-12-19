@@ -40,6 +40,13 @@ func normalizeURL(rawURL string) string {
 	return "https://" + rawURL
 }
 
+func validateHTTPSURL(u *url.URL) error {
+	if !strings.EqualFold(u.Scheme, "https") {
+		return fmt.Errorf("invalid Okta API URL: unsupported scheme %q, must be https", u.Scheme)
+	}
+	return nil
+}
+
 func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
 	checked := false
 	for _, cert := range certs {
@@ -77,6 +84,9 @@ func (auth *OktaApiAuth) InitPool() error {
 	log.Trace().Msg("oktaApiAuth.InitPool()")
 	rawURL, err := url.Parse(normalizeURL(auth.ApiConfig.Url))
 	if err != nil {
+		return err
+	}
+	if err = validateHTTPSURL(rawURL); err != nil {
 		return err
 	}
 	host := rawURL.Hostname()

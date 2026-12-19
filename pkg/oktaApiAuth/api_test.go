@@ -122,6 +122,14 @@ func TestInitPool(t *testing.T) {
 			[]string{},
 			invalidHostErr,
 		},
+		{
+			"Test http scheme rejected",
+			tlsHost,
+			tlsPort,
+			fmt.Sprintf("http://%s:%s", tlsHost, tlsPort),
+			[]string{validPinset},
+			`invalid Okta API URL: unsupported scheme "http", must be https`,
+		},
 	}
 
 	go func() {
