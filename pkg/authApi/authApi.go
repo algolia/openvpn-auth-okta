@@ -66,6 +66,10 @@ type APIConfig struct {
 
 	// Character used as separator between VPN password and MFA passcode
 	PasscodeSeparator string
+
+	// rootCAs optionally overrides the system roots used by the API transport.
+	// When nil, Go's default system root pool is used.
+	rootCAs *x509.CertPool
 }
 
 // User credentials and informations
@@ -171,6 +175,7 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 	tlsCfg := &tls.Config{
 		InsecureSkipVerify: false,
 		MinVersion:         tls.VersionTLS12,
+		RootCAs:            cfg.rootCAs,
 		CipherSuites: []uint16{
 			// TLS 1.2 safe cipher suites
 			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
