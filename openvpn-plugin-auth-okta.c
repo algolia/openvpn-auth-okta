@@ -22,10 +22,13 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <signal.h>
@@ -112,6 +115,71 @@ error:
   return OPENVPN_PLUGIN_FUNC_ERROR;
 }
 
+static int
+mode_not_writable_by_group_or_other(mode_t mode)
+{
+  return (mode & (S_IWGRP | S_IWOTH)) == 0;
+}
+
+static int
+control_file_dir_is_safe(const char *path)
+{
+  const char *slash = strrchr(path, '/');
+  char *dir = NULL;
+  const char *dir_path = ".";
+  struct stat st;
+  int safe = 0;
+
+  if (slash == path)
+  {
+    dir_path = "/";
+  }
+  else if (slash != NULL)
+  {
+    const size_t dir_len = (size_t)(slash - path);
+    dir = malloc(dir_len + 1);
+    if (!dir)
+    {
+      return 0;
+    }
+    memcpy(dir, path, dir_len);
+    dir[dir_len] = '\0';
+    dir_path = dir;
+  }
+
+  if (stat(dir_path, &st) == 0 && S_ISDIR(st.st_mode)
+      && mode_not_writable_by_group_or_other(st.st_mode))
+  {
+    safe = 1;
+  }
+  free(dir);
+  return safe;
+}
+
+static int
+write_all(int fd, const char *buf, size_t len)
+{
+  size_t written = 0;
+  while (written < len)
+  {
+    ssize_t n = write(fd, buf + written, len - written);
+    if (n < 0)
+    {
+      if (errno == EINTR)
+      {
+        continue;
+      }
+      return 0;
+    }
+    if (n == 0)
+    {
+      return 0;
+    }
+    written += (size_t)n;
+  }
+  return 1;
+}
+
 static void
 write_auth_control_file(const char *envp[], const char *value)
 {
@@ -136,13 +204,30 @@ write_auth_control_file(const char *envp[], const char *value)
     return;
   }
 
-  FILE *control_file = fopen(path, "w");
-  if (!control_file)
+  if (!control_file_dir_is_safe(path))
   {
     return;
   }
-  fputs(value, control_file);
-  fclose(control_file);
+
+  int fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, S_IRUSR | S_IWUSR);
+  if (fd < 0)
+  {
+    return;
+  }
+
+  struct stat st;
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)
+      || !mode_not_writable_by_group_or_other(st.st_mode))
+  {
+    (void)close(fd);
+    return;
+  }
+
+  if (ftruncate(fd, 0) == 0)
+  {
+    (void)write_all(fd, value, strlen(value));
+  }
+  (void)close(fd);
 }
 
 static int
