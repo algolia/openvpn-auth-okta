@@ -67,6 +67,12 @@ func startTLS(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 }
 
+func TestCheckPinnedCertificatesNoCertificate(t *testing.T) {
+	assert.EqualError(t,
+		checkPinnedCertificates(nil, []string{validPinset}, tlsHost),
+		"no server certificate public key to pin")
+}
+
 func TestInitPool(t *testing.T) {
 	invalidHost := "invalid{host"
 	invalidHostErr := fmt.Sprintf("parse \"https://%s:%s\": invalid character \"{\" in host name",
@@ -115,6 +121,14 @@ func TestInitPool(t *testing.T) {
 			"",
 			[]string{},
 			invalidHostErr,
+		},
+		{
+			"Test http scheme rejected",
+			tlsHost,
+			tlsPort,
+			fmt.Sprintf("http://%s:%s", tlsHost, tlsPort),
+			[]string{validPinset},
+			`invalid Okta API URL: unsupported scheme "http", must be https`,
 		},
 	}
 

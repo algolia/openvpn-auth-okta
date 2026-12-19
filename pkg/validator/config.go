@@ -90,6 +90,16 @@ func (validator *OktaOpenVPNValidator) readConfigFile() error {
 				cfgFile)
 			return errors.New("invalid passcode separator")
 		}
+		if apiConfig.MFAPushDelaySeconds <= 0 {
+			log.Error().Msgf("Invalid MFAPushDelaySeconds in \"%s\", it should be greater than 0",
+				cfgFile)
+			return errors.New("invalid MFAPushDelaySeconds")
+		}
+		if apiConfig.MFAPushMaxRetries <= 0 {
+			log.Error().Msgf("Invalid MFAPushMaxRetries in \"%s\", it should be greater than 0",
+				cfgFile)
+			return errors.New("invalid MFAPushMaxRetries")
+		}
 		validator.configFile = cfgFile
 		return nil
 	}
@@ -128,6 +138,9 @@ func (validator *OktaOpenVPNValidator) loadPinset() error {
 		}
 
 		pinsetArray := strings.Split(string(pinset), "\n")
+		for i := range pinsetArray {
+			pinsetArray[i] = strings.TrimSpace(pinsetArray[i])
+		}
 		cleanPinset := removeComments(removeEmptyStrings(pinsetArray))
 		validator.api.ApiConfig.AssertPin = cleanPinset
 		validator.pinsetFile = pinsetFile

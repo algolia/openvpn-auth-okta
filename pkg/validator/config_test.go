@@ -60,6 +60,18 @@ func TestReadConfigFile(t *testing.T) {
 			"invalid passcode separator",
 		},
 		{
+			"Invalid push delay in config file - failure",
+			"../../testing/fixtures/validator/invalid_push_delay.ini",
+			"",
+			"invalid MFAPushDelaySeconds",
+		},
+		{
+			"Invalid push max retries in config file - failure",
+			"../../testing/fixtures/validator/invalid_push_max_retries.ini",
+			"",
+			"invalid MFAPushMaxRetries",
+		},
+		{
 			"Missing config file - failure",
 			"MISSING",
 			"",
@@ -100,6 +112,12 @@ func TestLoadPinset(t *testing.T) {
 		{
 			"Valid pinset file - success",
 			"../../testing/fixtures/validator/valid.cfg",
+			"",
+			"",
+		},
+		{
+			"Valid pinset with whitespace - success",
+			"../../testing/fixtures/validator/valid_whitespace_pinset.cfg",
 			"",
 			"",
 		},
