@@ -307,6 +307,19 @@ func TestCognitoChallengeErrorEmpty(t *testing.T) {
 		"cognito authentication returned no result or challenge")
 }
 
+func TestCognitoAvailableMFAChoices(t *testing.T) {
+	fallback := []types.ChallengeNameType{types.ChallengeNameTypeSoftwareTokenMfa}
+	assert.Equal(t, fallback, availableMFAChoices(map[string]string{}, fallback))
+
+	assert.Equal(t,
+		[]types.ChallengeNameType{types.ChallengeNameTypeSmsMfa, types.ChallengeNameTypeSoftwareTokenMfa},
+		availableMFAChoices(map[string]string{
+			"MFAS_CAN_CHOOSE": `["SMS_MFA","SOFTWARE_TOKEN_MFA"]`,
+		}, fallback),
+	)
+	assert.Empty(t, availableMFAChoices(map[string]string{"MFAS_CAN_CHOOSE": "not-json"}, fallback))
+}
+
 func TestCognitoAuthLogin(t *testing.T) {
 	authTests := []cognitoTest{
 		{
