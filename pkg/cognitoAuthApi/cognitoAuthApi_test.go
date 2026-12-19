@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
@@ -217,6 +219,32 @@ func commonCognitoTest(authTests []cognitoTest, t *testing.T) {
 
 func TestCognitoSecretHash(t *testing.T) {
 	assert.Equal(t, expectedHash, computeSecretHash(clientID, clientSecret, username))
+}
+
+func TestCognitoErrorCauses(t *testing.T) {
+	t.Run("InitiateAuth invalid credentials keeps cause", func(t *testing.T) {
+		cause := &types.NotAuthorizedException{Message: aws.String("Incorrect username or password.")}
+		err := mapInitiateError(cause)
+		assert.EqualError(t, err, "cognito authentication failed: invalid credentials")
+		var target *types.NotAuthorizedException
+		assert.ErrorAs(t, err, &target)
+	})
+
+	t.Run("TOTP failure keeps cause and sentinel", func(t *testing.T) {
+		cause := &types.CodeMismatchException{Message: aws.String("Invalid verification code.")}
+		err := mapTOTPError(cause)
+		assert.ErrorIs(t, err, authApi.ErrTOTPFailed)
+		var target *types.CodeMismatchException
+		assert.ErrorAs(t, err, &target)
+	})
+
+	t.Run("MFA selection failure keeps cause and sentinel", func(t *testing.T) {
+		cause := &types.NotAuthorizedException{Message: aws.String("Invalid session.")}
+		err := mapSelectionError(cause)
+		assert.ErrorIs(t, err, authApi.ErrMFAUnavailable)
+		var target *types.NotAuthorizedException
+		assert.ErrorAs(t, err, &target)
+	})
 }
 
 func TestCognitoAuthLogin(t *testing.T) {
