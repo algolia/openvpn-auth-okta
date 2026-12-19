@@ -1,0 +1,9 @@
+{
+  "AuthenticationResult": {
+    "AccessToken": "access-token",
+    "IdToken": "id-token",
+    "RefreshToken": "refresh-token",
+    "TokenType": "Bearer",
+    "ExpiresIn": 3600
+  }
+}

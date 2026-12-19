@@ -1,0 +1,4 @@
+{
+  "__type": "CodeMismatchException",
+  "message": "Invalid verification code provided, please try again."
+}

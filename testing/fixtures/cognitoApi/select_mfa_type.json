@@ -1,0 +1,6 @@
+{
+  "ChallengeName": "SELECT_MFA_TYPE",
+  "ChallengeParameters": {},
+  "AvailableChallenges": ["SOFTWARE_TOKEN_MFA", "SMS_MFA"],
+  "Session": "session"
+}

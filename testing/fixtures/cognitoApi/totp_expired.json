@@ -1,0 +1,4 @@
+{
+  "__type": "ExpiredCodeException",
+  "message": "Invalid code provided, please request a code again."
+}
