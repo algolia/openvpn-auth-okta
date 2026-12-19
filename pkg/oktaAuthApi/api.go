@@ -12,6 +12,7 @@ package oktaAuthApi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,7 +28,44 @@ import (
 
 func (auth *OktaAuthApi) Setup() (err error) {
 	auth.pool, err = auth.ApiConfig.ApiInitPool()
-	return err
+	if err != nil {
+		return err
+	}
+	return auth.initRequestState()
+}
+
+func (auth *OktaAuthApi) initRequestState() error {
+	u, err := url.ParseRequestURI(authApi.NormalizeURL(auth.ApiConfig.Url))
+	if err != nil {
+		log.Error().Msgf("Error parsing Okta API URL: %s", err)
+		return err
+	}
+
+	baseRequest, err := http.NewRequest(http.MethodPost, u.String(), nil)
+	if err != nil {
+		log.Error().Msgf("Error creating HTTP request template: %s", err)
+		return err
+	}
+
+	baseRequest.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 (OktaOpenVPN)")
+	baseRequest.Header.Set("Sec-Ch-Ua", `"Chromium";v="119", "Not?A_Brand";v="24"`)
+	baseRequest.Header.Set("Sec-Ch-Ua-Platform", `"Linux"`)
+	baseRequest.Header.Set("Sec-Ch-Ua-Mobile", "?0")
+	baseRequest.Header.Set("Content-Type", "application/json")
+	baseRequest.Header.Set("Accept", "application/json")
+
+	token := ""
+	if auth.ProviderConfig != nil {
+		token = auth.ProviderConfig.Token
+	}
+	baseRequest.Header.Set("Authorization", "SSWS "+token)
+
+	if auth.UserConfig != nil && auth.UserConfig.ClientIp != "" {
+		baseRequest.Header.Set("X-Forwarded-For", auth.UserConfig.ClientIp)
+	}
+
+	auth.baseRequest = baseRequest
+	return nil
 }
 
 // only used by validator_test.go
@@ -38,49 +76,36 @@ func (auth *OktaAuthApi) getPool() *http.Client {
 
 // Do an http request to the Okta API using the path and payload provided
 func (auth *OktaAuthApi) oktaReq(method string, path string, data map[string]string) (code int, jsonBody []byte, err error) {
-	u, err := url.ParseRequestURI(authApi.NormalizeURL(auth.ApiConfig.Url))
-	if err != nil {
-		log.Error().Msgf("Error parsing Okta API URL: %s", err)
-		return 0, nil, err
+	if auth.baseRequest == nil {
+		if err := auth.initRequestState(); err != nil {
+			return 0, nil, err
+		}
 	}
-	u.Path = fmt.Sprintf("/api/v1%s", path)
-
-	userAgent := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 (OktaOpenVPN)"
-	ssws := fmt.Sprintf("SSWS %s", auth.ProviderConfig.Token)
-
-	headers := map[string]string{
-		"User-Agent":         userAgent,
-		"Sec-Ch-Ua":          `"Chromium";v="119", "Not?A_Brand";v="24"`,
-		"Sec-Ch-Ua-Platform": `"Linux"`,
-		"Sec-Ch-Ua-Mobile":   "?0",
-		"Content-Type":       "application/json",
-		"Accept":             "application/json",
-		"Authorization":      ssws,
-	}
-	if auth.UserConfig.ClientIp != "" {
-		headers["X-Forwarded-For"] = auth.UserConfig.ClientIp
+	if method == "" {
+		method = http.MethodGet
 	}
 
-	var r *http.Request
-	var dataReader *bytes.Reader
+	r := auth.baseRequest.Clone(context.Background())
+	r.Method = method
+	r.URL.Path = "/api/v1" + path
+	r.URL.RawPath = ""
+	r.Body = nil
+	r.ContentLength = 0
+	r.GetBody = nil
+
 	if method == http.MethodPost {
 		jsonData, err := json.Marshal(data)
 		if err != nil {
 			log.Error().Msgf("Error marshaling request payload: %s", err)
 			return 0, nil, err
 		}
-		dataReader = bytes.NewReader(jsonData)
-	} else {
-		dataReader = bytes.NewReader([]byte{})
+		r.Body = io.NopCloser(bytes.NewReader(jsonData))
+		r.ContentLength = int64(len(jsonData))
+		r.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(jsonData)), nil
+		}
 	}
-	r, err = http.NewRequest(method, u.String(), dataReader)
-	if err != nil {
-		log.Error().Msgf("Error creating http request: %s", err)
-		return 0, nil, err
-	}
-	for k, v := range headers {
-		r.Header.Add(k, v)
-	}
+
 	resp, err := auth.pool.Do(r)
 	if err != nil {
 		return 0, nil, err
