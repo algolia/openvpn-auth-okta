@@ -143,6 +143,34 @@ tmp-dir "/etc/openvpn/tmp"
 The default location for the OpenVPN configuration file is `/etc/openvpn/server.conf`.  
 This method is considered the safest as no credential is exported to a process environment or written to disk.
 
+## Resource usage and DoS protections
+
+Each deferred authentication attempt starts a short-lived worker process. The worker maps `libauth-validator.so` (about 13 MB on disk, with text and read-only pages shared via the kernel page cache), then uses roughly 15-20 MB of private memory while authenticating. Push MFA attempts can keep a worker alive for `MFAPushMaxRetries * MFAPushDelaySeconds` seconds.
+
+Because OpenVPN invokes the plugin for every authentication attempt, an unauthenticated peer can cause worker processes and outbound provider API calls. Limit exposure at the OpenVPN and OS layers:
+
+- Set `--max-clients` to a value matching the server capacity instead of leaving OpenVPN's high default. This bounds concurrent sessions attempting authentication.
+- Shorten `--hand-window` (for example `hand-window 30`) so incomplete TLS handshakes are dropped sooner.
+- Require client certificates when your PKI allows it (`verify-client-cert require`) to reject clients before plugin authentication.
+- Keep `MFAPushMaxRetries` and `MFAPushDelaySeconds` as low as your MFA flow tolerates.
+- Apply service resource limits (for example systemd `LimitNPROC`, `MemoryMax`, `TasksMax`, or `ulimit`) and monitor process counts and provider API errors.
+- Consider `--auth-gen-token` if you rely on TLS renegotiation and want to avoid repeated plugin authentication.
+
+Example server configuration limits:
+
+```ini
+max-clients 100
+hand-window 30
+```
+
+## Do not compress or pack plugin artifacts
+
+The build already strips symbols and debug information (`-s -w`). Do not apply UPX or other runtime compression/packing to `libauth-validator.so`, `auth-validator`, or `openvpn-plugin-auth.so`:
+
+- The deferred worker loads `libauth-validator.so` per authentication. A packed shared object must be decompressed per worker into private memory instead of sharing file-backed pages through the page cache, increasing CPU and memory use.
+- Packing can break Go c-shared relocations/runtime metadata and ELF hardening (RELRO/NX) and makes `dlopen` failures harder to diagnose.
+- The on-disk 13 MB size is not copied per login; keeping the artifact uncompressed is faster and more memory-efficient under concurrency.
+
 ## Configure OpenVPN to use the binary in `Script Plugin` mode
 
 Set up OpenVPN to call the Golang binary by adding the following lines to your OpenVPN `server.conf` configuration file:
