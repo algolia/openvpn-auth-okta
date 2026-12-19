@@ -1,6 +1,8 @@
 {
   "ChallengeName": "SELECT_MFA_TYPE",
-  "ChallengeParameters": {},
-  "AvailableChallenges": ["SMS_MFA"],
+  "ChallengeParameters": {
+    "MFAS_CAN_CHOOSE": "[\"SMS_MFA\"]",
+    "USER_ID_FOR_SRP": "dade.murphy@example.com"
+  },
   "Session": "session"
 }

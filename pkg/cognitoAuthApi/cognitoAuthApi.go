@@ -15,6 +15,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -349,13 +350,32 @@ func (auth *CognitoAuthApi) challengeError(challenge types.ChallengeNameType) er
 	}
 }
 
-func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, availableChallenges []types.ChallengeNameType, secretHash string) error {
+func availableMFAChoices(challengeParameters map[string]string, availableChallenges []types.ChallengeNameType) []types.ChallengeNameType {
+	raw, ok := challengeParameters["MFAS_CAN_CHOOSE"]
+	if !ok || raw == "" {
+		return availableChallenges
+	}
+
+	var names []string
+	if err := json.Unmarshal([]byte(raw), &names); err != nil {
+		log.Warn().Msgf("Invalid Cognito MFAS_CAN_CHOOSE value: %s", err)
+		return nil
+	}
+	choices := make([]types.ChallengeNameType, 0, len(names))
+	for _, name := range names {
+		choices = append(choices, types.ChallengeNameType(name))
+	}
+	return choices
+}
+
+func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, challengeParameters map[string]string, availableChallenges []types.ChallengeNameType, secretHash string) error {
 	log.Trace().Msgf("cognitoAuthApi.handleChallenge() %s", challenge)
 	switch challenge {
 	case types.ChallengeNameTypeSoftwareTokenMfa:
 		return auth.verifyTOTP(session, secretHash)
 	case types.ChallengeNameTypeSelectMfaType:
-		return auth.selectMfaType(session, availableChallenges, secretHash)
+		choices := availableMFAChoices(challengeParameters, availableChallenges)
+		return auth.selectMfaType(session, choices, secretHash)
 	default:
 		return auth.challengeError(challenge)
 	}
@@ -397,7 +417,7 @@ func (auth *CognitoAuthApi) Auth() error {
 
 	if output.ChallengeName != "" {
 		log.Debug().Msgf("Cognito challenge required: %s", output.ChallengeName)
-		return auth.handleChallenge(output.ChallengeName, output.Session, output.AvailableChallenges, secretHash)
+		return auth.handleChallenge(output.ChallengeName, output.Session, output.ChallengeParameters, output.AvailableChallenges, secretHash)
 	}
 
 	if output.AuthenticationResult != nil {
