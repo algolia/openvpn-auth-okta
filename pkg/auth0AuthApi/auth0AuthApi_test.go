@@ -421,20 +421,6 @@ func TestAuth0SetupFailsClosed(t *testing.T) {
 		assert.Error(t, a.Setup())
 		assert.Nil(t, a.auth0Api)
 	})
-
-	t.Run("Invalid pinset", func(t *testing.T) {
-		a := New()
-		a.ApiConfig.Url = auth0Endpoint
-		a.ApiConfig.AssertPin = []string{OAtest.TLSInvalidPinset}
-		a.ProviderConfig = &ProviderApiConfig{
-			ClientId:            clientID,
-			ClientSecret:        clientSecret,
-			MFAPushMaxRetries:   20,
-			MFAPushDelaySeconds: 3,
-		}
-		assert.Error(t, a.Setup())
-		assert.Nil(t, a.auth0Api)
-	})
 }
 
 func makeIDToken(t *testing.T, issuer, audience string) (map[string]any, string) {

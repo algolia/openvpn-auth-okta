@@ -47,19 +47,19 @@ func TestOktaSetup(t *testing.T) {
 		},
 
 		{
-			"Test invalid pinset",
+			"Test invalid pinset is verified on request, not setup",
 			OAtest.TLSHost,
 			testTLSPort,
 			[]string{OAtest.TLSInvalidPinset},
-			"server pubkey does not match pinned keys",
+			"",
 		},
 
 		{
-			"Test unreachable host",
+			"Test unreachable host is not dialed during setup",
 			OAtest.TLSHost,
 			"1444",
-			[]string{},
-			fmt.Sprintf("dial tcp %s:1444: connect: connection refused", OAtest.TLSHost),
+			[]string{OAtest.TLSValidPinset},
+			"",
 		},
 
 		{

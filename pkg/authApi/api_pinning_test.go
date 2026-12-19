@@ -139,7 +139,7 @@ func TestTransportPinning(t *testing.T) {
 		},
 		{
 			name:        "unpinned trusted key on API connection is rejected",
-			serverCerts: []tls.Certificate{pinned.tlsCert, unpinned.tlsCert},
+			serverCerts: []tls.Certificate{unpinned.tlsCert},
 			wantErr:     "server pubkey does not match pinned keys",
 		},
 	}
@@ -169,5 +169,34 @@ func TestTransportPinning(t *testing.T) {
 				assert.Contains(t, err.Error(), test.wantErr)
 			}
 		})
+	}
+}
+
+func TestTransportPinningOnReconnect(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	pinned := newPinnedServerCert(t, caCert, caKey, 4)
+	unpinned := newPinnedServerCert(t, caCert, caKey, 5)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+
+	url := startPinTestServer(t, pinned.tlsCert, unpinned.tlsCert)
+	client, err := (&APIConfig{
+		Url:       url,
+		AssertPin: []string{pinned.pin},
+		rootCAs:   roots,
+	}).ApiInitPool()
+	require.NoError(t, err)
+
+	resp, err := client.Get(url)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	client.CloseIdleConnections()
+	resp, err = client.Get(url)
+	assert.Nil(t, resp)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "server pubkey does not match pinned keys")
 	}
 }
