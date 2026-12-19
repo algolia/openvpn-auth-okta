@@ -10,7 +10,10 @@
 
 package oktaApiAuth
 
-import "net/http"
+import (
+	"crypto/x509"
+	"net/http"
+)
 
 // Contains the configuration for the Okta API connection
 // Those configuration options are read from api.ini
@@ -64,4 +67,7 @@ type OktaApiAuth struct {
 	ApiConfig  *OktaAPIConfig
 	UserConfig *OktaUserConfig
 	pool       *http.Client
+	// rootCAs optionally overrides the system roots used by the API transport.
+	// When nil, Go's default system root pool is used.
+	rootCAs *x509.CertPool
 }
