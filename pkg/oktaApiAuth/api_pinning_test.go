@@ -86,9 +86,15 @@ func newPinnedServerCert(t *testing.T, caCert *x509.Certificate, caKey *ecdsa.Pr
 
 // startPinTestServer starts a local TLS HTTP server that presents certs in
 // order for successive handshakes, repeating the last one once exhausted.
-func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
+func startPinTestServer(t *testing.T, handler http.Handler, certs ...tls.Certificate) string {
 	t.Helper()
 	require.NotEmpty(t, certs)
+	if handler == nil {
+		handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("{}"))
+		})
+	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -105,10 +111,7 @@ func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
 		},
 	}
 	srv := &http.Server{
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte("{}"))
-		}),
+		Handler:      handler,
 		ReadTimeout:  time.Second,
 		WriteTimeout: time.Second,
 	}
@@ -146,7 +149,7 @@ func TestTransportPinning(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			url := startPinTestServer(t, test.serverCerts...)
+			url := startPinTestServer(t, nil, test.serverCerts...)
 			a := New()
 			a.ApiConfig.Url = url
 			a.ApiConfig.AssertPin = []string{pinned.pin}
@@ -166,4 +169,36 @@ func TestTransportPinning(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInitPoolRejectsRedirects(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	pinned := newPinnedServerCert(t, caCert, caKey, 2)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+
+	var targetHit atomic.Bool
+	target := startPinTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		targetHit.Store(true)
+		w.WriteHeader(http.StatusOK)
+	}), pinned.tlsCert)
+	redirector := startPinTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	}), pinned.tlsCert)
+
+	a := New()
+	a.ApiConfig.Url = redirector
+	a.ApiConfig.AssertPin = []string{pinned.pin}
+	a.UserConfig = &OktaUserConfig{}
+	a.rootCAs = roots
+
+	require.NoError(t, a.InitPool())
+	code, _, err := a.oktaReq(http.MethodPost, "/authn",
+		map[string]string{"username": username, "password": password})
+	assert.Equal(t, 0, code)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), errRedirectNotAllowed.Error())
+	}
+	assert.False(t, targetHit.Load())
 }
