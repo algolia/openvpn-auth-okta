@@ -239,6 +239,15 @@ func TestCognitoErrorCauses(t *testing.T) {
 		assert.ErrorAs(t, err, &target)
 	})
 
+	t.Run("TOTP session rejection is not a TOTP failure", func(t *testing.T) {
+		cause := &types.NotAuthorizedException{Message: aws.String("Invalid session.")}
+		err := mapTOTPError(cause)
+		assert.NotErrorIs(t, err, authApi.ErrTOTPFailed)
+		assert.EqualError(t, err, "cognito TOTP MFA session rejected: NotAuthorizedException: Invalid session.")
+		var target *types.NotAuthorizedException
+		assert.ErrorAs(t, err, &target)
+	})
+
 	t.Run("MFA selection failure keeps cause and sentinel", func(t *testing.T) {
 		cause := &types.NotAuthorizedException{Message: aws.String("Invalid session.")}
 		err := mapSelectionError(cause)
@@ -351,6 +360,24 @@ func TestCognitoAuthMFA(t *testing.T) {
 				totpRequest(http.StatusBadRequest, "ExpiredCodeException", "totp_expired.json"),
 			},
 			errIs: authApi.ErrTOTPFailed,
+		},
+		{
+			testName: "TOTP MFA session rejected is not a TOTP failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusBadRequest, "NotAuthorizedException", "invalid_session.json"),
+			},
+			errMsg: "cognito TOTP MFA session rejected: NotAuthorizedException: Invalid session for the user, session is expired.",
+		},
+		{
+			testName: "TOTP MFA generic API failure is not a TOTP failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusInternalServerError, "InternalErrorException", "server_error.json"),
+			},
+			errMsg: "cognito TOTP MFA failed: InternalErrorException: Internal server error.",
 		},
 		{
 			testName: "TOTP MFA not enrolled",

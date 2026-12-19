@@ -166,14 +166,23 @@ func mapInitiateError(err error) error {
 func mapTOTPError(err error) error {
 	var codeMismatch *types.CodeMismatchException
 	var expiredCode *types.ExpiredCodeException
-	var notAuthorized *types.NotAuthorizedException
-	if errors.As(err, &codeMismatch) || errors.As(err, &expiredCode) || errors.As(err, &notAuthorized) {
+	if errors.As(err, &codeMismatch) || errors.As(err, &expiredCode) {
 		desc := describeCognitoError(err)
 		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", desc)
 		return newCognitoError(
 			fmt.Sprintf("cognito TOTP MFA authentication failed: %s, %s", desc, authApi.ErrTOTPFailed),
 			err,
 			authApi.ErrTOTPFailed,
+		)
+	}
+
+	var notAuthorized *types.NotAuthorizedException
+	if errors.As(err, &notAuthorized) {
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("Cognito TOTP MFA session rejected: %s", desc)
+		return newCognitoError(
+			fmt.Sprintf("cognito TOTP MFA session rejected: %s", desc),
+			err,
 		)
 	}
 
@@ -211,11 +220,10 @@ func mapTOTPError(err error) error {
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
 		desc := describeCognitoError(err)
-		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", desc)
+		log.Debug().Msgf("Cognito TOTP MFA failed: %s", desc)
 		return newCognitoError(
-			fmt.Sprintf("cognito TOTP MFA authentication failed: %s, %s", desc, authApi.ErrTOTPFailed),
+			fmt.Sprintf("cognito TOTP MFA failed: %s", desc),
 			err,
-			authApi.ErrTOTPFailed,
 		)
 	}
 	return fmt.Errorf("cognito TOTP MFA authentication failed: %w", err)
