@@ -42,6 +42,12 @@ func TestReadConfigFile(t *testing.T) {
 			"",
 		},
 		{
+			"Valid Cognito config file - success",
+			"../../testing/fixtures/validator/valid-cognito.ini",
+			"",
+			"",
+		},
+		{
 			"Valid config file link - success",
 			"",
 			"../../testing/fixtures/validator/valid-okta.ini",
@@ -112,6 +118,18 @@ func TestReadConfigFile(t *testing.T) {
 			"../../testing/fixtures/validator/invalid_auth0_push_delay.ini",
 			"",
 			"invalid MFAPushDelaySeconds",
+		},
+		{
+			"Invalid config file - missing Cognito param - failure",
+			"../../testing/fixtures/validator/invalid_cognito_credentials.ini",
+			"",
+			"missing param ClientId",
+		},
+		{
+			"Invalid config file - missing Cognito region - failure",
+			"../../testing/fixtures/validator/invalid_cognito_region.ini",
+			"",
+			"missing param Region",
 		},
 		{
 			"Invalid config file - missing delimiter - failure",
