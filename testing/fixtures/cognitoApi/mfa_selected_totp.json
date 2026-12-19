@@ -1,0 +1,7 @@
+{
+  "ChallengeName": "SOFTWARE_TOKEN_MFA",
+  "ChallengeParameters": {
+    "FRIENDLY_DEVICE_NAME": "transparent"
+  },
+  "Session": "session"
+}

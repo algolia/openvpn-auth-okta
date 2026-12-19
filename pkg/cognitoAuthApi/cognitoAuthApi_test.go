@@ -38,6 +38,8 @@ const (
 	passcode        = "987654"
 	ip              = "1.2.3.4"
 	sessionID       = "session"
+	aliasUsername   = "alias@example.com"
+	canonicalUserID = "canonical-user-id"
 	expectedHash    = "CtLPaH1TZ15GX/I92keD6UXY3Y2ApH0sg/ef1KqlOls="
 )
 
@@ -51,6 +53,7 @@ type cognitoRequest struct {
 
 type cognitoTest struct {
 	testName       string
+	loginUsername  string
 	mfaRequired    bool
 	passcode       string
 	noClientSecret bool
@@ -72,9 +75,9 @@ func mockCognitoRequest(req cognitoRequest) {
 	response.File(fmt.Sprintf("../../testing/fixtures/cognitoApi/%s", req.responseFile))
 }
 
-func initiatePayload(secretHash string) map[string]any {
+func initiatePayloadFor(loginUsername, secretHash string) map[string]any {
 	params := map[string]any{
-		"USERNAME": username,
+		"USERNAME": loginUsername,
 		"PASSWORD": password,
 	}
 	if secretHash != "" {
@@ -87,23 +90,27 @@ func initiatePayload(secretHash string) map[string]any {
 	}
 }
 
-func initiateRequestWithHash(secretHash string, status int, errorType, file string) cognitoRequest {
+func initiateRequestFor(loginUsername, secretHash string, status int, errorType, file string) cognitoRequest {
 	return cognitoRequest{
 		target:       "InitiateAuth",
-		payload:      initiatePayload(secretHash),
+		payload:      initiatePayloadFor(loginUsername, secretHash),
 		status:       status,
 		errorType:    errorType,
 		responseFile: file,
 	}
 }
 
+func initiateRequestWithHash(secretHash string, status int, errorType, file string) cognitoRequest {
+	return initiateRequestFor(username, secretHash, status, errorType, file)
+}
+
 func initiateRequest(status int, errorType, file string) cognitoRequest {
 	return initiateRequestWithHash(expectedHash, status, errorType, file)
 }
 
-func totpPayload(secretHash string) map[string]any {
+func totpPayloadFor(challengeUsername, secretHash string) map[string]any {
 	responses := map[string]any{
-		"USERNAME":                username,
+		"USERNAME":                challengeUsername,
 		"SOFTWARE_TOKEN_MFA_CODE": passcode,
 	}
 	if secretHash != "" {
@@ -117,19 +124,23 @@ func totpPayload(secretHash string) map[string]any {
 	}
 }
 
-func totpRequest(status int, errorType, file string) cognitoRequest {
+func totpRequestFor(challengeUsername, secretHash string, status int, errorType, file string) cognitoRequest {
 	return cognitoRequest{
 		target:       "RespondToAuthChallenge",
-		payload:      totpPayload(expectedHash),
+		payload:      totpPayloadFor(challengeUsername, secretHash),
 		status:       status,
 		errorType:    errorType,
 		responseFile: file,
 	}
 }
 
-func selectMfaPayload(secretHash string) map[string]any {
+func totpRequest(status int, errorType, file string) cognitoRequest {
+	return totpRequestFor(username, expectedHash, status, errorType, file)
+}
+
+func selectMfaPayloadFor(challengeUsername, secretHash string) map[string]any {
 	responses := map[string]any{
-		"USERNAME": username,
+		"USERNAME": challengeUsername,
 		"ANSWER":   "SOFTWARE_TOKEN_MFA",
 	}
 	if secretHash != "" {
@@ -143,14 +154,18 @@ func selectMfaPayload(secretHash string) map[string]any {
 	}
 }
 
-func selectMfaRequest(status int, errorType, file string) cognitoRequest {
+func selectMfaRequestFor(challengeUsername, secretHash string, status int, errorType, file string) cognitoRequest {
 	return cognitoRequest{
 		target:       "RespondToAuthChallenge",
-		payload:      selectMfaPayload(expectedHash),
+		payload:      selectMfaPayloadFor(challengeUsername, secretHash),
 		status:       status,
 		errorType:    errorType,
 		responseFile: file,
 	}
+}
+
+func selectMfaRequest(status int, errorType, file string) cognitoRequest {
+	return selectMfaRequestFor(username, expectedHash, status, errorType, file)
 }
 
 func commonCognitoTest(authTests []cognitoTest, t *testing.T) {
@@ -169,8 +184,12 @@ func commonCognitoTest(authTests []cognitoTest, t *testing.T) {
 				MFARequired:         test.mfaRequired,
 				AllowUntrustedUsers: true,
 			}
+			loginUsername := test.loginUsername
+			if loginUsername == "" {
+				loginUsername = username
+			}
 			userCfg := &authApi.APIUserConfig{
-				Username: username,
+				Username: loginUsername,
 				Password: password,
 				Passcode: test.passcode,
 				ClientIp: ip,
@@ -320,6 +339,21 @@ func TestCognitoAvailableMFAChoices(t *testing.T) {
 	assert.Empty(t, availableMFAChoices(map[string]string{"MFAS_CAN_CHOOSE": "not-json"}, fallback))
 }
 
+func TestCognitoCanonicalChallengeUsername(t *testing.T) {
+	assert.Equal(t,
+		canonicalUserID,
+		canonicalChallengeUsername(map[string]string{
+			"USER_ID_FOR_SRP": canonicalUserID,
+			"USERNAME":        aliasUsername,
+		}, username),
+	)
+	assert.Equal(t,
+		username,
+		canonicalChallengeUsername(map[string]string{"USERNAME": username}, aliasUsername),
+	)
+	assert.Equal(t, aliasUsername, canonicalChallengeUsername(map[string]string{}, aliasUsername))
+}
+
 func TestCognitoAuthLogin(t *testing.T) {
 	authTests := []cognitoTest{
 		{
@@ -404,6 +438,25 @@ func TestCognitoAuthMFA(t *testing.T) {
 			requests: []cognitoRequest{
 				initiateRequest(http.StatusOK, "", "mfa_required.json"),
 				totpRequest(http.StatusOK, "", "auth_success.json"),
+			},
+		},
+		{
+			testName:      "TOTP MFA uses canonical challenge username",
+			loginUsername: aliasUsername,
+			passcode:      passcode,
+			requests: []cognitoRequest{
+				initiateRequestFor(aliasUsername, computeSecretHash(clientID, clientSecret, aliasUsername), http.StatusOK, "", "mfa_required_alias.json"),
+				totpRequestFor(canonicalUserID, computeSecretHash(clientID, clientSecret, canonicalUserID), http.StatusOK, "", "auth_success.json"),
+			},
+		},
+		{
+			testName:      "Select MFA type uses canonical challenge username",
+			loginUsername: aliasUsername,
+			passcode:      passcode,
+			requests: []cognitoRequest{
+				initiateRequestFor(aliasUsername, computeSecretHash(clientID, clientSecret, aliasUsername), http.StatusOK, "", "select_mfa_type_alias.json"),
+				selectMfaRequestFor(canonicalUserID, computeSecretHash(clientID, clientSecret, canonicalUserID), http.StatusOK, "", "mfa_selected_totp.json"),
+				totpRequestFor(canonicalUserID, computeSecretHash(clientID, clientSecret, canonicalUserID), http.StatusOK, "", "auth_success.json"),
 			},
 		},
 		{
