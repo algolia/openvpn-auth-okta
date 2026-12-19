@@ -17,7 +17,6 @@ import (
 	_ "unsafe"
 
 	"github.com/stretchr/testify/assert"
-	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 )
 
 func TestWriteControlFile(t *testing.T) {
@@ -84,7 +83,6 @@ func testSetups(tests []testSetup, t *testing.T) {
 }
 
 func TestSetupFailureWritesControlFile(t *testing.T) {
-	OAtest.StartTestHttpsServer(t, testTLSPort)
 	_, _ = os.Create(controlFile)
 	_ = os.Chmod(controlFile, 0600)
 	defer func() { _ = os.Remove(controlFile) }()
@@ -94,7 +92,7 @@ func TestSetupFailureWritesControlFile(t *testing.T) {
 
 	v := New("INFO")
 	v.configFile = "../../testing/fixtures/validator/valid-okta.ini"
-	v.pinsetFile = "../../testing/fixtures/validator/invalid_pinset.cfg"
+	v.pinsetFile = "../../testing/fixtures/validator/MISSING.cfg"
 	assert.False(t, v.Setup(true, nil, nil))
 
 	ctrlValue, err := os.ReadFile(controlFile)

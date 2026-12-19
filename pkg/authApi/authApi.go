@@ -17,7 +17,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -151,27 +150,6 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 		return nil, errors.New("invalid auth API URL: missing hostname")
 	}
 
-	var port string
-	if port = rawURL.Port(); port == "" {
-		port = "443"
-	}
-	// Connect to the server, fetch its public key and validate it against the
-	// base64 digest in pinset slice
-	tcpURL := net.JoinHostPort(host, port)
-	conn, err := tls.DialWithDialer(
-		&net.Dialer{Timeout: 10 * time.Second},
-		"tcp",
-		tcpURL,
-		&tls.Config{InsecureSkipVerify: true})
-	if err != nil {
-		log.Error().Msgf("Error in Dial: %s", err)
-		return nil, err
-	}
-	defer func() { _ = conn.Close() }()
-	if err = checkPinnedCertificates(conn.ConnectionState().PeerCertificates, cfg.AssertPin, host); err != nil {
-		return nil, err
-	}
-
 	tlsCfg := &tls.Config{
 		InsecureSkipVerify: false,
 		MinVersion:         tls.VersionTLS12,
@@ -189,6 +167,8 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 			tls.TLS_AES_256_GCM_SHA384,
 			tls.TLS_CHACHA20_POLY1305_SHA256,
 		},
+		// VerifyConnection runs on every real API connection handshake (including
+		// reconnects), before any HTTP request is sent.
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			return checkPinnedCertificates(cs.PeerCertificates, cfg.AssertPin, host)
 		},
