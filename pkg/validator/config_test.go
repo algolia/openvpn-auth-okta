@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 )
 
@@ -183,6 +184,13 @@ func TestReadConfigFile(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReadConfigFileSelectsCognitoProvider(t *testing.T) {
+	v := New()
+	v.configFile = "../../testing/fixtures/validator/valid-cognito.ini"
+	assert.NoError(t, v.readConfigFile())
+	assert.IsType(t, &cognitoAuthApi.CognitoAuthApi{}, v.api)
 }
 
 func TestLoadPinset(t *testing.T) {
