@@ -28,6 +28,8 @@ import (
 
 const maxAPIResponseSize = 1 << 20
 
+var responseValidator = validator.New(validator.WithRequiredStructEnabled())
+
 func (auth *OktaAuthApi) Setup() (err error) {
 	auth.pool, err = auth.ApiConfig.ApiInitPool()
 	if err != nil {
@@ -169,8 +171,7 @@ func parseAuthResponse(apiRes []byte) (AuthResponse, error) {
 		return AuthResponse{}, fmt.Errorf("error unmarshaling Okta API response: %w", err)
 	}
 
-	validate := validator.New(validator.WithRequiredStructEnabled())
-	err = validate.Struct(authRes)
+	err = responseValidator.Struct(authRes)
 	if err != nil {
 		return AuthResponse{}, fmt.Errorf("error unmarshaling Okta API response: %w", err)
 	}
@@ -184,14 +185,12 @@ func (auth *OktaAuthApi) doAuthFirstStep(factor AuthFactor, stateToken string, f
 		return AuthResponse{}, fmt.Errorf("okta authentication request error: %w", err)
 	}
 
-	validate := validator.New(validator.WithRequiredStructEnabled())
-
 	if code != 200 && code != 202 {
 		var authResErr ErrorResponse
 		var errorSummary string
 
 		if err = json.Unmarshal(apiRes, &authResErr); err == nil {
-			err = validate.Struct(authResErr)
+			err = responseValidator.Struct(authResErr)
 			if err == nil {
 				if len(authResErr.Causes) > 0 {
 					errorSummary = authResErr.Causes[0].Summary

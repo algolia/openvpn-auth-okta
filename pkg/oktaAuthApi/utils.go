@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/phuslu/log"
 )
 
@@ -27,7 +26,6 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 	log.Trace().Msg("oktaAuthApi.checkAllowedGroups()")
 	// https://developer.okta.com/docs/reference/api/users/#request-parameters-8
 	if auth.ProviderConfig.AllowedGroups != "" {
-		validate := validator.New(validator.WithRequiredStructEnabled())
 		code, apiRes, err := auth.oktaReq(http.MethodGet, fmt.Sprintf("/users/%s/groups", auth.UserConfig.Username), nil)
 		if err != nil {
 			return err
@@ -35,7 +33,7 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 		if code != 200 && code != 202 {
 			var authResErr ErrorResponse
 			if err = json.Unmarshal(apiRes, &authResErr); err == nil {
-				if err = validate.Struct(authResErr); err == nil {
+				if err = responseValidator.Struct(authResErr); err == nil {
 					log.Error().Msgf("error fetching user's group list: %s", authResErr.Summary)
 				}
 			}
@@ -49,7 +47,7 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 		}
 
 		var groups = OktaGroups{Groups: groupRes}
-		if err = validate.Struct(groups); err != nil {
+		if err = responseValidator.Struct(groups); err != nil {
 			log.Error().Msgf("Error unmarshaling Okta API response: %s", err)
 			return errors.New("invalid group list return by API")
 		}
@@ -102,7 +100,6 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 		return PreAuthResponse{}, err
 	}
 
-	validate := validator.New(validator.WithRequiredStructEnabled())
 	if code != 200 && code != 202 {
 		if code == 429 {
 			log.Warn().Msg("pre-authentication failed: rate limited")
@@ -111,7 +108,7 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 
 		var preAuthResErr ErrorResponse
 		if err = json.Unmarshal(apiRes, &preAuthResErr); err == nil {
-			if err = validate.Struct(preAuthResErr); err == nil {
+			if err = responseValidator.Struct(preAuthResErr); err == nil {
 				log.Warn().Msgf("pre-authentication failed: %s", preAuthResErr.Summary)
 				return PreAuthResponse{}, errors.New("pre-authentication failed")
 			}
@@ -124,7 +121,7 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 		return PreAuthResponse{}, err
 	}
 
-	if err = validate.Struct(preAuthRes); err != nil {
+	if err = responseValidator.Struct(preAuthRes); err != nil {
 		log.Error().Msgf("Error unmarshaling Okta API response: %s", err)
 		return PreAuthResponse{}, err
 	}
