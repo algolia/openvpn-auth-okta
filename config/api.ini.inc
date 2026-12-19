@@ -5,11 +5,12 @@
 LogLevel: INFO
 
 ## MFA provider to use
-## Allowed values: Okta, Duo, Auth0
+## Allowed values: Okta, Duo, Auth0, Cognito
 ## (Required)
 Provider: Okta
 
 ## The URL for your provider instance
+## For Cognito, use the user pool endpoint (https://cognito-idp.<region>.amazonaws.com)
 ## (Required)
 # Url: https://example.okta.com
 Url:
@@ -101,3 +102,20 @@ ClientSecret:
 ## Must be greater than 0
 ## (Optional, default: 3)
 # MFAPushDelaySeconds: 3
+
+[CognitoAPI]
+## Cognito user pool application client ID
+## (Required for Cognito)
+# ClientId: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ClientId:
+
+## Cognito user pool application client secret
+## Leave empty for public application clients without a secret
+## (Optional, default: "")
+# ClientSecret: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ClientSecret:
+
+## AWS region of the Cognito user pool
+## (Required for Cognito)
+# Region: eu-west-1
+Region:

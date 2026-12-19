@@ -7,7 +7,7 @@
 
 # Introduction
 
-This offers a set of lib and binary to authenticate users against extenal auth providers (as of today [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/), [Duo Authentication API](https://duo.com/docs/authapi) and [Auth0 Authentication API](https://auth0.com/docs/api/authentication)), with support for MFA (TOTP or PUSH only).
+This offers a set of lib and binary to authenticate users against extenal auth providers (as of today [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/), [Duo Authentication API](https://duo.com/docs/authapi), [Auth0 Authentication API](https://auth0.com/docs/api/authentication) and [Amazon Cognito User Pools API](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html)), with support for MFA (TOTP or PUSH only).
 It also offers a plugin for OpenVPN (Community Edition) using the lib mentionned above.
 
 > :exclamation: Note: The plugin does not work with OpenVPN Access Server (OpenVPN-AS)
@@ -121,11 +121,12 @@ sudo $EDITOR /etc/auth-validator/api.ini
 
 See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v3/config/api.ini.inc) for configuration options.
 
-The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta`, `Duo`, or `Auth0`):
+The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta`, `Duo`, `Auth0`, or `Cognito`):
 
 - For **Okta**, configure the `[OktaAPI]` section (`Token`, and optionally `AllowedGroups`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`).
 - For **Duo**, configure the `[DuoAPI]` section (`Ikey`, `Skey`, and optionally `Timeout`).
 - For **Auth0**, configure the `[Auth0API]` section (`ClientId`, `ClientSecret`, and optionally `Realm`, `Audience`, `Scope`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`). Auth0 uses the Resource Owner Password grant and, when MFA is required, TOTP or OOB push notification verification.
+- For **Cognito**, configure the `[CognitoAPI]` section (`ClientId`, `Region`, and optionally `ClientSecret`) and set `Url` to the user pool endpoint (`https://cognito-idp.<region>.amazonaws.com`). Cognito uses the `USER_PASSWORD_AUTH` flow and TOTP (`SOFTWARE_TOKEN_MFA`); push MFA is not supported.
 
 Common options such as `Url`, `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush` and `PasscodeSeparator` are set in the `[General]` section.
 
@@ -235,6 +236,10 @@ DATESTAMP_OKTA %{DAY} %{MONTH} %{MONTHDAY} %{TIME} %{YEAR}
   - [Auth0 API - Resource Owner Password](https://auth0.com/docs/api/authentication#resource-owner-password)
   - [Auth0 API - MFA OTP](https://auth0.com/docs/api/authentication#verify-with-one-time-password-otp-)
   - [Go SDK for Auth0 APIs](https://github.com/auth0/go-auth0)
+- Amazon Cognito:
+  - [Cognito User Pools API - InitiateAuth](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_InitiateAuth.html)
+  - [Cognito User Pools API - RespondToAuthChallenge](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_RespondToAuthChallenge.html)
+  - [AWS SDK for Go v2 - Cognito Identity Provider](https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider)
 
 # Contact
 
