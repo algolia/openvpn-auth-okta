@@ -93,6 +93,13 @@ func NormalizeURL(rawURL string) string {
 	return "https://" + rawURL
 }
 
+func validateHTTPSURL(u *url.URL) error {
+	if !strings.EqualFold(u.Scheme, "https") {
+		return fmt.Errorf("invalid auth API URL: unsupported scheme %q, must be https", u.Scheme)
+	}
+	return nil
+}
+
 func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
 	checked := false
 	for _, cert := range certs {
@@ -130,6 +137,9 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 	log.Trace().Msg("authApi.ApiInitPool()")
 	rawURL, err := url.Parse(NormalizeURL(cfg.Url))
 	if err != nil {
+		return nil, err
+	}
+	if err = validateHTTPSURL(rawURL); err != nil {
 		return nil, err
 	}
 	host := rawURL.Hostname()

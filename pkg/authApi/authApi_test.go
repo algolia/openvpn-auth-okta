@@ -90,6 +90,14 @@ func TestApiInitPool(t *testing.T) {
 			[]string{},
 			invalidHostErr,
 		},
+		{
+			"Test http scheme rejected",
+			OAtest.TLSHost,
+			OAtest.TLSPort,
+			fmt.Sprintf("http://%s:%s", OAtest.TLSHost, OAtest.TLSPort),
+			[]string{OAtest.TLSValidPinset},
+			`invalid auth API URL: unsupported scheme "http", must be https`,
+		},
 	}
 
 	srv := OAtest.StartTestHttpsServer(t)
