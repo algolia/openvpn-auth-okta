@@ -1,0 +1,7 @@
+{
+  "ChallengeName": "SOFTWARE_TOKEN_MFA",
+  "ChallengeParameters": {
+    "USERNAME": "dade.murphy@example.com"
+  },
+  "Session": "session"
+}

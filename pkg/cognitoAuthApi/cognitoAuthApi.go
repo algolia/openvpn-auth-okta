@@ -1,0 +1,350 @@
+// SPDX-FileCopyrightText: 2026-Present Algolia
+//
+// SPDX-License-Identifier: MPL-2.0
+//
+// Copyright 2026-Present Algolia
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+package cognitoAuthApi
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider/types"
+	"github.com/aws/smithy-go"
+	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
+)
+
+type ProviderApiConfig struct {
+	// Cognito user pool application client ID
+	ClientId string
+
+	// Optional Cognito user pool application client secret
+	ClientSecret string
+
+	// AWS region of the Cognito user pool
+	Region string
+}
+
+type CognitoAuthApi struct {
+	ApiConfig      *authApi.APIConfig
+	UserConfig     *authApi.APIUserConfig
+	ProviderConfig *ProviderApiConfig
+	pool           *http.Client
+	client         *cognitoidentityprovider.Client
+}
+
+func New() *CognitoAuthApi {
+	return &CognitoAuthApi{
+		ApiConfig: &authApi.APIConfig{
+			Provider:            "Cognito",
+			AllowUntrustedUsers: false,
+			MFARequired:         false,
+			TOTPFallbackToPush:  false,
+		},
+		UserConfig: &authApi.APIUserConfig{},
+	}
+}
+
+func (auth *CognitoAuthApi) GetApiConfig() *authApi.APIConfig {
+	return auth.ApiConfig
+}
+
+func (auth *CognitoAuthApi) GetUserConfig() *authApi.APIUserConfig {
+	return auth.UserConfig
+}
+
+// computeSecretHash returns the Cognito SECRET_HASH required by confidential
+// application clients: Base64(HMAC-SHA256(ClientSecret, Username+ClientId)).
+func computeSecretHash(clientID, clientSecret, username string) string {
+	mac := hmac.New(sha256.New, []byte(clientSecret))
+	_, _ = mac.Write([]byte(username + clientID))
+	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func describeCognitoError(err error) string {
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		if msg := apiErr.ErrorMessage(); msg != "" {
+			return fmt.Sprintf("%s: %s", apiErr.ErrorCode(), msg)
+		}
+		return apiErr.ErrorCode()
+	}
+	return err.Error()
+}
+
+func hasAuthenticationResult(result *types.AuthenticationResultType) bool {
+	return result != nil && result.AccessToken != nil && *result.AccessToken != ""
+}
+
+func (auth *CognitoAuthApi) clientID() *string {
+	return aws.String(auth.ProviderConfig.ClientId)
+}
+
+func (auth *CognitoAuthApi) secretHash() string {
+	if auth.ProviderConfig.ClientSecret == "" {
+		return ""
+	}
+	return computeSecretHash(
+		auth.ProviderConfig.ClientId,
+		auth.ProviderConfig.ClientSecret,
+		auth.UserConfig.Username,
+	)
+}
+
+func mapInitiateError(err error) error {
+	var notAuthorized *types.NotAuthorizedException
+	var userNotFound *types.UserNotFoundException
+	if errors.As(err, &notAuthorized) || errors.As(err, &userNotFound) {
+		// Avoid leaking whether the username exists.
+		log.Debug().Msgf("Cognito authentication rejected: %s", describeCognitoError(err))
+		return errors.New("cognito authentication failed: invalid credentials")
+	}
+
+	var passwordReset *types.PasswordResetRequiredException
+	if errors.As(err, &passwordReset) {
+		log.Warn().Msg("Cognito password reset required")
+		return errors.New("cognito authentication failed: password reset required")
+	}
+
+	var userNotConfirmed *types.UserNotConfirmedException
+	if errors.As(err, &userNotConfirmed) {
+		log.Warn().Msg("Cognito user not confirmed")
+		return errors.New("cognito authentication failed: user not confirmed")
+	}
+
+	var tooManyRequests *types.TooManyRequestsException
+	var limitExceeded *types.LimitExceededException
+	if errors.As(err, &tooManyRequests) || errors.As(err, &limitExceeded) {
+		log.Warn().Msgf("Cognito rate limit exceeded: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito authentication failed: %s", describeCognitoError(err))
+	}
+
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		log.Error().Msgf("Cognito authentication failed: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito authentication failed: %s", describeCognitoError(err))
+	}
+	log.Error().Msgf("Cognito authentication failed: %s", err)
+	return fmt.Errorf("cognito authentication failed: %w", err)
+}
+
+func mapTOTPError(err error) error {
+	var codeMismatch *types.CodeMismatchException
+	var expiredCode *types.ExpiredCodeException
+	var notAuthorized *types.NotAuthorizedException
+	if errors.As(err, &codeMismatch) || errors.As(err, &expiredCode) || errors.As(err, &notAuthorized) {
+		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito TOTP MFA authentication failed: %s, %w",
+			describeCognitoError(err),
+			authApi.ErrTOTPFailed)
+	}
+
+	var tokenNotFound *types.SoftwareTokenMFANotFoundException
+	var methodNotFound *types.MFAMethodNotFoundException
+	if errors.As(err, &tokenNotFound) || errors.As(err, &methodNotFound) {
+		log.Debug().Msgf("No Cognito TOTP MFA available: %s", describeCognitoError(err))
+		return fmt.Errorf("no cognito TOTP MFA available: %s, %w",
+			describeCognitoError(err),
+			authApi.ErrMFAUnavailable)
+	}
+
+	var enableToken *types.EnableSoftwareTokenMFAException
+	if errors.As(err, &enableToken) {
+		log.Warn().Msg("Cognito TOTP MFA enrollment required")
+		return fmt.Errorf("cognito TOTP MFA enrollment required: %s, %w",
+			describeCognitoError(err),
+			authApi.ErrEnrollNeeded)
+	}
+
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito TOTP MFA authentication failed: %s, %w",
+			describeCognitoError(err),
+			authApi.ErrTOTPFailed)
+	}
+	return fmt.Errorf("cognito TOTP MFA authentication failed: %w", err)
+}
+
+func mapSelectionError(err error) error {
+	var notAuthorized *types.NotAuthorizedException
+	if errors.As(err, &notAuthorized) {
+		log.Debug().Msgf("Cognito MFA selection failed: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito MFA selection failed: %s, %w",
+			describeCognitoError(err),
+			authApi.ErrMFAUnavailable)
+	}
+
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		log.Debug().Msgf("Cognito MFA selection failed: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito MFA selection failed: %s", describeCognitoError(err))
+	}
+	return fmt.Errorf("cognito MFA selection failed: %w", err)
+}
+
+func (auth *CognitoAuthApi) verifyTOTP(session *string, secretHash string) error {
+	log.Trace().Msg("cognitoAuthApi.verifyTOTP()")
+	if session == nil || *session == "" {
+		return fmt.Errorf("cognito TOTP MFA challenge returned no session, %w", authApi.ErrTOTPFailed)
+	}
+	if auth.UserConfig.Passcode == "" {
+		return fmt.Errorf("cognito TOTP MFA requires a passcode, %w", authApi.ErrMFAUnavailable)
+	}
+
+	log.Info().Msg("Running Cognito TOTP MFA")
+	challengeResponses := map[string]string{
+		"USERNAME":                auth.UserConfig.Username,
+		"SOFTWARE_TOKEN_MFA_CODE": auth.UserConfig.Passcode,
+	}
+	if secretHash != "" {
+		challengeResponses["SECRET_HASH"] = secretHash
+	}
+
+	output, err := auth.client.RespondToAuthChallenge(context.Background(), &cognitoidentityprovider.RespondToAuthChallengeInput{
+		ChallengeName:      types.ChallengeNameTypeSoftwareTokenMfa,
+		ClientId:           auth.clientID(),
+		Session:            session,
+		ChallengeResponses: challengeResponses,
+	})
+	if err != nil {
+		return mapTOTPError(err)
+	}
+	if hasAuthenticationResult(output.AuthenticationResult) {
+		log.Info().Msg("Access authorized")
+		return nil
+	}
+	if output.ChallengeName != "" {
+		return auth.challengeError(output.ChallengeName)
+	}
+	return fmt.Errorf("cognito TOTP MFA returned no token, %w", authApi.ErrTOTPFailed)
+}
+
+func (auth *CognitoAuthApi) selectMfaType(session *string, secretHash string) error {
+	log.Trace().Msg("cognitoAuthApi.selectMfaType()")
+	if auth.UserConfig.Passcode == "" {
+		return fmt.Errorf("cognito TOTP MFA requires a passcode, %w", authApi.ErrMFAUnavailable)
+	}
+	if session == nil || *session == "" {
+		return fmt.Errorf("cognito MFA selection challenge returned no session, %w", authApi.ErrMFAUnavailable)
+	}
+
+	challengeResponses := map[string]string{
+		"USERNAME": auth.UserConfig.Username,
+		"ANSWER":   string(types.ChallengeNameTypeSoftwareTokenMfa),
+	}
+	if secretHash != "" {
+		challengeResponses["SECRET_HASH"] = secretHash
+	}
+
+	output, err := auth.client.RespondToAuthChallenge(context.Background(), &cognitoidentityprovider.RespondToAuthChallengeInput{
+		ChallengeName:      types.ChallengeNameTypeSelectMfaType,
+		ClientId:           auth.clientID(),
+		Session:            session,
+		ChallengeResponses: challengeResponses,
+	})
+	if err != nil {
+		return mapSelectionError(err)
+	}
+	if output.ChallengeName == types.ChallengeNameTypeSoftwareTokenMfa {
+		return auth.verifyTOTP(output.Session, secretHash)
+	}
+	if hasAuthenticationResult(output.AuthenticationResult) {
+		if auth.ApiConfig.MFARequired {
+			log.Warn().Msg("allowed without MFA but MFA is required - rejected")
+			return authApi.ErrMFARequired
+		}
+		log.Info().Msg("Access authorized")
+		return nil
+	}
+	return auth.challengeError(output.ChallengeName)
+}
+
+func (auth *CognitoAuthApi) challengeError(challenge types.ChallengeNameType) error {
+	switch challenge {
+	case types.ChallengeNameTypeMfaSetup:
+		log.Warn().Msg("Cognito MFA enrollment required")
+		return authApi.ErrEnrollNeeded
+	case types.ChallengeNameTypeSmsMfa, types.ChallengeNameTypeSmsOtp, types.ChallengeNameTypeEmailOtp:
+		log.Warn().Msgf("Cognito %s MFA is not supported", challenge)
+		return fmt.Errorf("cognito %s MFA is not supported, %w", challenge, authApi.ErrMFAUnavailable)
+	case types.ChallengeNameTypeNewPasswordRequired:
+		log.Warn().Msg("Cognito new password required")
+		return errors.New("cognito authentication failed: new password required")
+	case "":
+		return errors.New("cognito authentication returned no result or challenge")
+	default:
+		log.Warn().Msgf("Cognito unsupported challenge: %s", challenge)
+		return fmt.Errorf("cognito authentication failed: unsupported challenge %s", challenge)
+	}
+}
+
+func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, secretHash string) error {
+	log.Trace().Msgf("cognitoAuthApi.handleChallenge() %s", challenge)
+	switch challenge {
+	case types.ChallengeNameTypeSoftwareTokenMfa:
+		return auth.verifyTOTP(session, secretHash)
+	case types.ChallengeNameTypeSelectMfaType:
+		return auth.selectMfaType(session, secretHash)
+	default:
+		return auth.challengeError(challenge)
+	}
+}
+
+// Auth authenticates the user against the Amazon Cognito user pool API using
+// the USER_PASSWORD_AUTH flow and verifies SOFTWARE_TOKEN_MFA (TOTP) if
+// required.
+func (auth *CognitoAuthApi) Auth() error {
+	log.Trace().Msg("cognitoAuthApi.Auth()")
+	log.Info().Msg("Authenticating")
+
+	secretHash := auth.secretHash()
+	authParameters := map[string]string{
+		"USERNAME": auth.UserConfig.Username,
+		"PASSWORD": auth.UserConfig.Password,
+	}
+	if secretHash != "" {
+		authParameters["SECRET_HASH"] = secretHash
+	}
+
+	output, err := auth.client.InitiateAuth(context.Background(), &cognitoidentityprovider.InitiateAuthInput{
+		AuthFlow:       types.AuthFlowTypeUserPasswordAuth,
+		ClientId:       auth.clientID(),
+		AuthParameters: authParameters,
+	})
+	if err != nil {
+		return mapInitiateError(err)
+	}
+
+	if hasAuthenticationResult(output.AuthenticationResult) {
+		if auth.ApiConfig.MFARequired {
+			log.Warn().Msg("allowed without MFA but MFA is required - rejected")
+			return authApi.ErrMFARequired
+		}
+		log.Info().Msg("Access authorized")
+		return nil
+	}
+
+	if output.ChallengeName != "" {
+		log.Debug().Msgf("Cognito challenge required: %s", output.ChallengeName)
+		return auth.handleChallenge(output.ChallengeName, output.Session, secretHash)
+	}
+
+	if output.AuthenticationResult != nil {
+		return errors.New("cognito authentication returned no token")
+	}
+	return errors.New("cognito authentication returned no result or challenge")
+}
