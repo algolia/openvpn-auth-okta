@@ -53,6 +53,7 @@ type Auth0AuthApi struct {
 	ProviderConfig *ProviderApiConfig
 	pool           *http.Client
 	auth0Api       *authentication.Authentication
+	requestOpts    []authentication.RequestOption
 	sleep          func(time.Duration)
 }
 
@@ -79,12 +80,7 @@ func (auth *Auth0AuthApi) GetUserConfig() *authApi.APIUserConfig {
 }
 
 func (auth *Auth0AuthApi) requestOptions() []authentication.RequestOption {
-	if auth.UserConfig.ClientIp == "" {
-		return nil
-	}
-	return []authentication.RequestOption{
-		authentication.Header("auth0-forwarded-for", auth.UserConfig.ClientIp),
-	}
+	return auth.requestOpts
 }
 
 func describeAuth0Error(err error) string {

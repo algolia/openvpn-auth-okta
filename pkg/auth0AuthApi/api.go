@@ -50,6 +50,13 @@ func (auth *Auth0AuthApi) Setup() error {
 		return err
 	}
 
+	auth.requestOpts = nil
+	if auth.UserConfig != nil && auth.UserConfig.ClientIp != "" {
+		auth.requestOpts = []authentication.RequestOption{
+			authentication.Header("auth0-forwarded-for", auth.UserConfig.ClientIp),
+		}
+	}
+
 	auth0Api, err := authentication.New(
 		context.Background(),
 		domain,
