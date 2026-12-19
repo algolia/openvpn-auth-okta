@@ -108,6 +108,7 @@ func (auth *OktaApiAuth) InitPool() error {
 	tlsCfg := &tls.Config{
 		InsecureSkipVerify: false,
 		MinVersion:         tls.VersionTLS12,
+		RootCAs:            auth.rootCAs,
 		CipherSuites: []uint16{
 			// TLS 1.2 safe cipher suites
 			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
