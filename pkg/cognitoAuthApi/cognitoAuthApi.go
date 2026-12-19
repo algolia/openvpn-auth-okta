@@ -86,6 +86,25 @@ func describeCognitoError(err error) string {
 	return err.Error()
 }
 
+// cognitoError keeps provider-facing messages stable while preserving wrapped
+// errors for errors.Is and errors.As.
+type cognitoError struct {
+	message string
+	causes  []error
+}
+
+func (e *cognitoError) Error() string {
+	return e.message
+}
+
+func (e *cognitoError) Unwrap() []error {
+	return e.causes
+}
+
+func newCognitoError(message string, causes ...error) error {
+	return &cognitoError{message: message, causes: causes}
+}
+
 func hasAuthenticationResult(result *types.AuthenticationResultType) bool {
 	return result != nil && result.AccessToken != nil && *result.AccessToken != ""
 }
@@ -111,32 +130,34 @@ func mapInitiateError(err error) error {
 	if errors.As(err, &notAuthorized) || errors.As(err, &userNotFound) {
 		// Avoid leaking whether the username exists.
 		log.Debug().Msgf("Cognito authentication rejected: %s", describeCognitoError(err))
-		return errors.New("cognito authentication failed: invalid credentials")
+		return newCognitoError("cognito authentication failed: invalid credentials", err)
 	}
 
 	var passwordReset *types.PasswordResetRequiredException
 	if errors.As(err, &passwordReset) {
 		log.Warn().Msg("Cognito password reset required")
-		return errors.New("cognito authentication failed: password reset required")
+		return newCognitoError("cognito authentication failed: password reset required", err)
 	}
 
 	var userNotConfirmed *types.UserNotConfirmedException
 	if errors.As(err, &userNotConfirmed) {
 		log.Warn().Msg("Cognito user not confirmed")
-		return errors.New("cognito authentication failed: user not confirmed")
+		return newCognitoError("cognito authentication failed: user not confirmed", err)
 	}
 
 	var tooManyRequests *types.TooManyRequestsException
 	var limitExceeded *types.LimitExceededException
 	if errors.As(err, &tooManyRequests) || errors.As(err, &limitExceeded) {
-		log.Warn().Msgf("Cognito rate limit exceeded: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito authentication failed: %s", describeCognitoError(err))
+		desc := describeCognitoError(err)
+		log.Warn().Msgf("Cognito rate limit exceeded: %s", desc)
+		return newCognitoError(fmt.Sprintf("cognito authentication failed: %s", desc), err)
 	}
 
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
-		log.Error().Msgf("Cognito authentication failed: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito authentication failed: %s", describeCognitoError(err))
+		desc := describeCognitoError(err)
+		log.Error().Msgf("Cognito authentication failed: %s", desc)
+		return newCognitoError(fmt.Sprintf("cognito authentication failed: %s", desc), err)
 	}
 	log.Error().Msgf("Cognito authentication failed: %s", err)
 	return fmt.Errorf("cognito authentication failed: %w", err)
@@ -147,42 +168,55 @@ func mapTOTPError(err error) error {
 	var expiredCode *types.ExpiredCodeException
 	var notAuthorized *types.NotAuthorizedException
 	if errors.As(err, &codeMismatch) || errors.As(err, &expiredCode) || errors.As(err, &notAuthorized) {
-		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito TOTP MFA authentication failed: %s, %w",
-			describeCognitoError(err),
-			authApi.ErrTOTPFailed)
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", desc)
+		return newCognitoError(
+			fmt.Sprintf("cognito TOTP MFA authentication failed: %s, %s", desc, authApi.ErrTOTPFailed),
+			err,
+			authApi.ErrTOTPFailed,
+		)
 	}
 
 	var tokenNotFound *types.SoftwareTokenMFANotFoundException
 	var methodNotFound *types.MFAMethodNotFoundException
 	if errors.As(err, &tokenNotFound) || errors.As(err, &methodNotFound) {
-		log.Debug().Msgf("No Cognito TOTP MFA available: %s", describeCognitoError(err))
-		return fmt.Errorf("no cognito TOTP MFA available: %s, %w",
-			describeCognitoError(err),
-			authApi.ErrMFAUnavailable)
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("No Cognito TOTP MFA available: %s", desc)
+		return newCognitoError(
+			fmt.Sprintf("no cognito TOTP MFA available: %s, %s", desc, authApi.ErrMFAUnavailable),
+			err,
+			authApi.ErrMFAUnavailable,
+		)
 	}
 
 	var enableToken *types.EnableSoftwareTokenMFAException
 	if errors.As(err, &enableToken) {
+		desc := describeCognitoError(err)
 		log.Warn().Msg("Cognito TOTP MFA enrollment required")
-		return fmt.Errorf("cognito TOTP MFA enrollment required: %s, %w",
-			describeCognitoError(err),
-			authApi.ErrEnrollNeeded)
+		return newCognitoError(
+			fmt.Sprintf("cognito TOTP MFA enrollment required: %s, %s", desc, authApi.ErrEnrollNeeded),
+			err,
+			authApi.ErrEnrollNeeded,
+		)
 	}
 
 	var tooManyRequests *types.TooManyRequestsException
 	var limitExceeded *types.LimitExceededException
 	if errors.As(err, &tooManyRequests) || errors.As(err, &limitExceeded) {
-		log.Warn().Msgf("Cognito TOTP MFA rate limit exceeded: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito TOTP MFA failed: %s", describeCognitoError(err))
+		desc := describeCognitoError(err)
+		log.Warn().Msgf("Cognito TOTP MFA rate limit exceeded: %s", desc)
+		return newCognitoError(fmt.Sprintf("cognito TOTP MFA failed: %s", desc), err)
 	}
 
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
-		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito TOTP MFA authentication failed: %s, %w",
-			describeCognitoError(err),
-			authApi.ErrTOTPFailed)
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", desc)
+		return newCognitoError(
+			fmt.Sprintf("cognito TOTP MFA authentication failed: %s, %s", desc, authApi.ErrTOTPFailed),
+			err,
+			authApi.ErrTOTPFailed,
+		)
 	}
 	return fmt.Errorf("cognito TOTP MFA authentication failed: %w", err)
 }
@@ -190,16 +224,20 @@ func mapTOTPError(err error) error {
 func mapSelectionError(err error) error {
 	var notAuthorized *types.NotAuthorizedException
 	if errors.As(err, &notAuthorized) {
-		log.Debug().Msgf("Cognito MFA selection failed: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito MFA selection failed: %s, %w",
-			describeCognitoError(err),
-			authApi.ErrMFAUnavailable)
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("Cognito MFA selection failed: %s", desc)
+		return newCognitoError(
+			fmt.Sprintf("cognito MFA selection failed: %s, %s", desc, authApi.ErrMFAUnavailable),
+			err,
+			authApi.ErrMFAUnavailable,
+		)
 	}
 
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
-		log.Debug().Msgf("Cognito MFA selection failed: %s", describeCognitoError(err))
-		return fmt.Errorf("cognito MFA selection failed: %s", describeCognitoError(err))
+		desc := describeCognitoError(err)
+		log.Debug().Msgf("Cognito MFA selection failed: %s", desc)
+		return newCognitoError(fmt.Sprintf("cognito MFA selection failed: %s", desc), err)
 	}
 	return fmt.Errorf("cognito MFA selection failed: %w", err)
 }
