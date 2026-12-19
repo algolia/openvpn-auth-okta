@@ -36,4 +36,5 @@ type OktaAuthApi struct {
 	UserConfig     *authApi.APIUserConfig
 	pool           *http.Client
 	baseRequest    *http.Request
+	allowedGroups  []string
 }

@@ -38,7 +38,13 @@ func (auth *OktaAuthApi) Setup() (err error) {
 	if err != nil {
 		return err
 	}
-	return auth.initRequestState()
+	if err = auth.initRequestState(); err != nil {
+		return err
+	}
+	if auth.allowedGroups == nil && auth.ProviderConfig != nil && auth.ProviderConfig.AllowedGroups != "" {
+		auth.allowedGroups = parseAllowedGroups(auth.ProviderConfig.AllowedGroups)
+	}
+	return nil
 }
 
 func (auth *OktaAuthApi) initRequestState() error {
