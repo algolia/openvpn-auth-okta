@@ -26,6 +26,8 @@ import (
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
 
+const maxAPIResponseSize = 1 << 20
+
 func (auth *OktaAuthApi) Setup() (err error) {
 	auth.pool, err = auth.ApiConfig.ApiInitPool()
 	if err != nil {
@@ -111,10 +113,14 @@ func (auth *OktaAuthApi) oktaReq(method string, path string, data map[string]str
 		return 0, nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	jsonBody, err = io.ReadAll(resp.Body)
+	jsonBody, err = io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseSize+1))
 	if err != nil {
 		log.Error().Msgf("Error reading Okta API response: %s", err)
 		return 0, nil, err
+	}
+	if len(jsonBody) > maxAPIResponseSize {
+		log.Error().Msgf("Okta API response exceeds maximum size of %d bytes", maxAPIResponseSize)
+		return 0, nil, fmt.Errorf("okta API response exceeds maximum size of %d bytes", maxAPIResponseSize)
 	}
 
 	return resp.StatusCode, jsonBody, nil

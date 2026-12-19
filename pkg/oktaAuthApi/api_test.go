@@ -13,6 +13,7 @@ package oktaAuthApi
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -224,5 +225,33 @@ func TestOktaReq(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOktaReqRejectsOversizedResponse(t *testing.T) {
+	defer gock.Off()
+	gock.Clean()
+	gock.Flush()
+
+	gock.New(oktaEndpoint).
+		Post("/api/v1/authn").
+		Reply(http.StatusOK).
+		BodyString(strings.Repeat("x", maxAPIResponseSize+1))
+
+	a := New()
+	a.ApiConfig.Url = oktaEndpoint
+	a.ApiConfig.AssertPin = pin
+	a.UserConfig = &authApi.APIUserConfig{Username: username, Password: password}
+	a.ProviderConfig = &ProviderApiConfig{Token: token}
+	require.NoError(t, a.Setup())
+
+	gock.InterceptClient(a.pool)
+	gock.DisableNetworking()
+	code, body, err := a.oktaReq(http.MethodPost, "/authn",
+		map[string]string{"username": username, "password": password})
+	assert.Equal(t, 0, code)
+	assert.Nil(t, body)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "exceeds maximum size")
 	}
 }
