@@ -75,8 +75,7 @@ func (auth *CognitoAuthApi) Setup() error {
 	return nil
 }
 
-// only used by validator tests
-// nolint:unused
+// getPool returns the configured HTTP client for tests.
 func (auth *CognitoAuthApi) getPool() *http.Client {
 	return auth.pool
 }

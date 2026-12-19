@@ -198,6 +198,7 @@ func commonCognitoTest(authTests []cognitoTest, t *testing.T) {
 				pool:           pool,
 			}
 			require.NoError(t, a.Setup())
+			assert.Same(t, pool, a.getPool())
 
 			gock.DisableNetworking()
 			err = a.Auth()
