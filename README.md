@@ -2,7 +2,7 @@
 ![Go version](https://img.shields.io/github/go-mod/go-version/algolia/openvpn-auth-okta.svg)
 [![Go Reference](https://pkg.go.dev/badge/gopkg.in/algolia/openvpn-auth-okta.v3.svg)](https://pkg.go.dev/gopkg.in/algolia/openvpn-auth-okta.v3)
 ![CI status](https://github.com/algolia/openvpn-auth-okta/actions/workflows/ci.yml/badge.svg)
-![Coverage](https://img.shields.io/badge/Coverage-97.2%25-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-92.7%25-brightgreen)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 
 # Introduction
