@@ -52,9 +52,9 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 			return errors.New("invalid group list return by API")
 		}
 
-		var aGroups = strings.Split(auth.ProviderConfig.AllowedGroups, ",")
-		for i := range aGroups {
-			aGroups[i] = strings.TrimSpace(aGroups[i])
+		aGroups := auth.allowedGroups
+		if aGroups == nil {
+			aGroups = parseAllowedGroups(auth.ProviderConfig.AllowedGroups)
 		}
 		for _, uGroup := range groupRes {
 			gName := uGroup.Profile.Name
@@ -66,6 +66,17 @@ func (auth *OktaAuthApi) checkAllowedGroups() error {
 		return errors.New("not member of an AllowedGroup")
 	}
 	return nil
+}
+
+func parseAllowedGroups(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	groups := strings.Split(raw, ",")
+	for i := range groups {
+		groups[i] = strings.TrimSpace(groups[i])
+	}
+	return groups
 }
 
 // Parse the pre authentication api response and create 2 factor lists:

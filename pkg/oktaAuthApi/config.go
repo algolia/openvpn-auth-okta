@@ -42,5 +42,6 @@ func (auth *OktaAuthApi) ParseConfig(cfg *ini.File) error {
 		log.Error().Msg("Invalid MFAPushMaxRetries, it should be greater than 0")
 		return errors.New("invalid MFAPushMaxRetries")
 	}
+	auth.allowedGroups = parseAllowedGroups(auth.ProviderConfig.AllowedGroups)
 	return nil
 }
