@@ -11,6 +11,7 @@
 package cognitoAuthApi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -255,6 +256,55 @@ func TestCognitoErrorCauses(t *testing.T) {
 		var target *types.NotAuthorizedException
 		assert.ErrorAs(t, err, &target)
 	})
+
+	t.Run("Non-API errors keep causes", func(t *testing.T) {
+		cause := errors.New("network down")
+		tests := []struct {
+			name    string
+			mapErr  func(error) error
+			wantMsg string
+		}{
+			{
+				name:    "InitiateAuth",
+				mapErr:  mapInitiateError,
+				wantMsg: "cognito authentication failed: network down",
+			},
+			{
+				name:    "TOTP",
+				mapErr:  mapTOTPError,
+				wantMsg: "cognito TOTP MFA authentication failed: network down",
+			},
+			{
+				name:    "MFA selection",
+				mapErr:  mapSelectionError,
+				wantMsg: "cognito MFA selection failed: network down",
+			},
+		}
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				err := test.mapErr(cause)
+				assert.EqualError(t, err, test.wantMsg)
+				assert.ErrorIs(t, err, cause)
+			})
+		}
+	})
+
+	t.Run("API error without message", func(t *testing.T) {
+		assert.Equal(t, "NotAuthorizedException", describeCognitoError(&types.NotAuthorizedException{}))
+	})
+}
+
+func TestCognitoAccessors(t *testing.T) {
+	a := New()
+	assert.Same(t, a.ApiConfig, a.GetApiConfig())
+	assert.Same(t, a.UserConfig, a.GetUserConfig())
+	assert.Equal(t, "Cognito", a.GetApiConfig().Provider)
+}
+
+func TestCognitoChallengeErrorEmpty(t *testing.T) {
+	a := New()
+	assert.EqualError(t, a.challengeError(""),
+		"cognito authentication returned no result or challenge")
 }
 
 func TestCognitoAuthLogin(t *testing.T) {
@@ -534,6 +584,23 @@ func TestCognitoAuthMFA(t *testing.T) {
 				selectMfaRequest(http.StatusOK, "", "auth_success.json"),
 			},
 			errIs: authApi.ErrMFARequired,
+		},
+		{
+			testName: "Select MFA type returning tokens",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type.json"),
+				selectMfaRequest(http.StatusOK, "", "auth_success.json"),
+			},
+		},
+		{
+			testName: "Select MFA type response without result",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type.json"),
+				selectMfaRequest(http.StatusOK, "", "empty_auth_result.json"),
+			},
+			errMsg: "cognito authentication returned no result or challenge",
 		},
 	}
 	commonCognitoTest(authTests, t)
