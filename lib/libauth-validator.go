@@ -93,8 +93,7 @@ type PluginEnv = validator.PluginEnv
 func RunValidator(pluginEnv *PluginEnv) {
 	v := validator.New()
 	if res := v.Setup(true, nil, pluginEnv); !res {
-		// Setup failed, refuse permission by writing to control file (if possible) default value (false)
-		v.WriteControlFile()
+		// Setup already wrote the failure result to the control file.
 		return
 	}
 	_ = v.Authenticate()
