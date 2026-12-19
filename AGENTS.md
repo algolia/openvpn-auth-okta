@@ -10,9 +10,8 @@ Guidance for coding agents working on the `v3` branch of this repository.
 
 ## Repository layout
 
-- `openvpn-plugin-auth.c`: C shared-object plugin loaded by OpenVPN. Forks a deferred worker, loads the Go c-shared library, and passes OpenVPN environment values to it.
-- `lib/libauth-validator.go`: Go c-shared library / cgo bridge. Exports `AuthValidatorV3` and defines the `PluginEnv` mapping.
-- `cmd/auth-validator/main.go`: standalone binary for OpenVPN script-plugin mode.
+- `cmd/openvpn-plugin/main.go`: Go c-shared OpenVPN plugin entrypoint. Exports the `openvpn_plugin_*` symbols directly via cgo and starts the deferred worker process.
+- `cmd/auth-validator/main.go`: standalone binary for OpenVPN script-plugin mode and the deferred worker started by the shared-object plugin (reads its plugin environment as JSON from stdin with `--plugin-env-stdin`).
 - `pkg/authApi/`: common `AuthApi` interface, `APIConfig`, `APIUserConfig`, `NormalizeURL`, TLS pinning in `ApiInitPool`, and `ParseError`.
 - `pkg/oktaAuthApi/`: Okta Authentication API provider: preauth, TOTP/Push factors, push polling, allowed groups, and Okta config parsing.
 - `pkg/duoAuthApi/`: Duo Authentication API provider: check/preauth, passcode auth, push device selection/fallback, and Duo config parsing.
@@ -24,17 +23,15 @@ Guidance for coding agents working on the `v3` branch of this repository.
 
 ## Build, test, and lint
 
-Requirements: Go `>= 1.26`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
+Requirements: Go `>= 1.26`, GCC, Make. Lint additionally needs `golangci-lint`.
 
 ```bash
-make plugin        # build build/libauth-validator.so and build/openvpn-plugin-auth.so
+make plugin        # build build/auth-validator and build/openvpn-plugin-auth.so
 make binary        # build build/auth-validator
 make all           # binary + plugin
 make test          # Go tests with coverage
 make coverage      # build/coverage.html
 make golang-lint   # golangci-lint run
-make cpp-lint      # build generated cgo header, then run cppcheck
-make gcc-analyzer  # build generated cgo header, then run GCC -fanalyzer + strict warnings
 make lint          # all lint targets
 make clean
 ```
@@ -56,7 +53,6 @@ Testing notes:
 - `OAtest.TLSValidPinset` / `TLSInvalidPinset` correspond to the test certificate.
 - Clean up temporary control files and environment variables with `t.Cleanup`/`t.Setenv`/`defer`.
 - `pkg/validator/validator_test.go` uses a `go:linkname` bridge to `getPool`; keep provider unexported `getPool` helpers available for tests.
-- `make cpp-lint` and `make gcc-analyzer` depend on `build/libauth-validator.so` because the build generates `build/libauth-validator.h`, which the C plugin includes.
 
 ## Configuration
 
@@ -114,18 +110,17 @@ Security and correctness invariants:
 
 - TLS public-key pinning must be enforced on the probe connection and on every API transport TLS handshake (`VerifyConnection`), and must fail closed when no non-CA certificate is available. Okta, Duo and Auth0 use the shared `ApiInitPool`.
 - `NormalizeURL` must keep explicit `http://`/`https://` handling and default scheme-less URLs to `https://`.
-- Every deferred-mode failure path must write a negative result to the control file so OpenVPN does not wait indefinitely: setup failures, config/pinset/credential failures, provider setup failures, authentication errors, and C worker fork/`dlopen`/`dlsym`/allocation failures.
-- The C plugin uses the double-fork technique; do not install or replace OpenVPN's `SIGCHLD` handler or reap unrelated children.
+- Every deferred-mode failure path must write a negative result to the control file so OpenVPN does not wait indefinitely: setup failures, config/pinset/credential failures, provider setup failures, authentication errors, and worker startup failures.
+- The shared-object plugin starts `auth-validator --deferred --plugin-env-stdin` as a child without blocking OpenVPN; pass plugin credentials over stdin JSON rather than process environment or argv.
 - Do not log or write credentials, provider secrets, the Okta SSWS API token, or the Auth0 ClientSecret.
 - Keep `MFAPushDelaySeconds` bounded above zero; `waitForPush` (Okta) and Auth0 push polling must sleep between polls.
 - Keep control-file permission checks intact; configuration and pinset files should remain readable only by root/OpenVPN, and credentials must not be written to disk in deferred mode.
 
-## C plugin/lint conventions
+## Shared-object plugin conventions
 
-- Exported OpenVPN entrypoints (`openvpn_plugin_min_version_required_v1`, `openvpn_plugin_open_v3`, `openvpn_plugin_func_v3`, `openvpn_plugin_close_v1`) are intentionally "unused" in the translation unit; keep their `// cppcheck-suppress unusedFunction` comments immediately before the function names. `make cpp-lint` uses `--inline-suppr`.
-- `make gcc-analyzer` runs `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wformat=2 -fanalyzer -Werror`; new C warnings are CI failures.
-- Do not suppress real dead code with file-wide cppcheck suppressions.
-- C code uses `libauth-validator.so`, generated `libauth-validator.h`, and exported symbol `AuthValidatorV3`; keep these names aligned with `lib/libauth-validator.go` and the Makefile.
+- `cmd/openvpn-plugin/main.go` defines the OpenVPN plugin ABI (`openvpn_plugin_min_version_required_v1`, `openvpn_plugin_open_v3`, `openvpn_plugin_func_v3`, `openvpn_plugin_close_v1`) directly as Go `//export` symbols with cgo typedefs matching `openvpn-plugin.h`.
+- Keep the Go cgo preamble limited to static ABI/env/log helpers; there is no separate C plugin source or `dlopen`/`dlsym` bridge.
+- The first plugin option (`argv[1]`) overrides the helper binary path; otherwise `auth-validator` is resolved from `PATH`.
 
 ## Go conventions
 

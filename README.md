@@ -86,11 +86,11 @@ make binary
 
 #### Manually installing the OpenVPN Auth plugin
 
-If you have a custom setup, follow the instructions below to install the C plugin and Golang library that constitute the OpenVPN plugin Auth.
+If you have a custom setup, follow the instructions below to install the shared-object plugin and the `auth-validator` helper binary it starts for deferred authentication.
 
-#### Manually installing the C Plugin
+#### Manually installing the shared-object plugin
 
-To manually install the C plugin, copy the `build/openvpn-plugin-auth.so` file to the location where your OpenVPN plugins are stored and the `libauth-validator.so` file to your system libdir.
+The plugin is built directly from Go as a c-shared library (`cmd/openvpn-plugin`). Copy the `build/openvpn-plugin-auth.so` file to the location where your OpenVPN plugins are stored. Copy `build/auth-validator` to your system bin directory (or pass its path as the first plugin argument, e.g. `plugin /usr/lib/openvpn/plugins/openvpn-plugin-auth.so /usr/bin/auth-validator`).
 
 #### Manually installing the Golang binary
 
@@ -131,13 +131,19 @@ Common options such as `Url`, `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequi
 
 For Okta and Auth0, `MFAPushMaxRetries` and `MFAPushDelaySeconds` must both be greater than `0`. `PasscodeSeparator` must be empty or a single character long.
 
-## Configure OpenVPN to use the C `Shared Object Plugin`
+## Configure OpenVPN to use the Go `Shared Object Plugin`
 
 Set up OpenVPN to call the Auth plugin by adding the following lines to your OpenVPN `server.conf` configuration file:
 
 ```ini
 plugin openvpn-plugin-auth.so
 tmp-dir "/etc/openvpn/tmp"
+```
+
+The plugin starts `auth-validator` from `PATH` for deferred authentication. To use a different helper path, pass it as the first plugin argument:
+
+```ini
+plugin openvpn-plugin-auth.so /usr/bin/auth-validator
 ```
 
 The default location for the OpenVPN configuration file is `/etc/openvpn/server.conf`.  
