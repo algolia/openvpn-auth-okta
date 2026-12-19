@@ -246,6 +246,7 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   pid_t p1 = fork();
   if (p1 < 0)         /* Fork failed */
   {
+    write_auth_control_file(envp, "0");
     return OPENVPN_PLUGIN_FUNC_ERROR;
   }
   if (p1 > 0)         /* parent process */
