@@ -35,4 +35,5 @@ type OktaAuthApi struct {
 	ProviderConfig *ProviderApiConfig
 	UserConfig     *authApi.APIUserConfig
 	pool           *http.Client
+	baseRequest    *http.Request
 }
