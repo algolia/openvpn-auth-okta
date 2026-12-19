@@ -1,0 +1,8 @@
+{
+  "ChallengeName": "SOFTWARE_TOKEN_MFA",
+  "ChallengeParameters": {
+    "USER_ID_FOR_SRP": "canonical-user-id",
+    "FRIENDLY_DEVICE_NAME": "test-device"
+  },
+  "Session": "session"
+}

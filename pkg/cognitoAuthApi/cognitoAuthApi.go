@@ -114,15 +114,31 @@ func (auth *CognitoAuthApi) clientID() *string {
 	return aws.String(auth.ProviderConfig.ClientId)
 }
 
-func (auth *CognitoAuthApi) secretHash() string {
+func (auth *CognitoAuthApi) secretHashFor(username string) string {
 	if auth.ProviderConfig.ClientSecret == "" {
 		return ""
 	}
 	return computeSecretHash(
 		auth.ProviderConfig.ClientId,
 		auth.ProviderConfig.ClientSecret,
-		auth.UserConfig.Username,
+		username,
 	)
+}
+
+func (auth *CognitoAuthApi) secretHash() string {
+	return auth.secretHashFor(auth.UserConfig.Username)
+}
+
+// canonicalChallengeUsername returns the username Cognito expects in challenge
+// responses. USER_ID_FOR_SRP is the canonical username even when the user
+// signed in with an email or phone alias.
+func canonicalChallengeUsername(challengeParameters map[string]string, fallback string) string {
+	for _, key := range []string{"USER_ID_FOR_SRP", "USERNAME"} {
+		if username := challengeParameters[key]; username != "" {
+			return username
+		}
+	}
+	return fallback
 }
 
 func mapInitiateError(err error) error {
@@ -251,7 +267,7 @@ func mapSelectionError(err error) error {
 	return fmt.Errorf("cognito MFA selection failed: %w", err)
 }
 
-func (auth *CognitoAuthApi) verifyTOTP(session *string, secretHash string) error {
+func (auth *CognitoAuthApi) verifyTOTP(session *string, challengeUsername string) error {
 	log.Trace().Msg("cognitoAuthApi.verifyTOTP()")
 	if session == nil || *session == "" {
 		return fmt.Errorf("cognito TOTP MFA challenge returned no session, %w", authApi.ErrTOTPFailed)
@@ -262,10 +278,10 @@ func (auth *CognitoAuthApi) verifyTOTP(session *string, secretHash string) error
 
 	log.Info().Msg("Running Cognito TOTP MFA")
 	challengeResponses := map[string]string{
-		"USERNAME":                auth.UserConfig.Username,
+		"USERNAME":                challengeUsername,
 		"SOFTWARE_TOKEN_MFA_CODE": auth.UserConfig.Passcode,
 	}
-	if secretHash != "" {
+	if secretHash := auth.secretHashFor(challengeUsername); secretHash != "" {
 		challengeResponses["SECRET_HASH"] = secretHash
 	}
 
@@ -288,7 +304,7 @@ func (auth *CognitoAuthApi) verifyTOTP(session *string, secretHash string) error
 	return fmt.Errorf("cognito TOTP MFA returned no token, %w", authApi.ErrTOTPFailed)
 }
 
-func (auth *CognitoAuthApi) selectMfaType(session *string, availableChallenges []types.ChallengeNameType, secretHash string) error {
+func (auth *CognitoAuthApi) selectMfaType(session *string, availableChallenges []types.ChallengeNameType, challengeUsername string) error {
 	log.Trace().Msg("cognitoAuthApi.selectMfaType()")
 	if auth.UserConfig.Passcode == "" {
 		return fmt.Errorf("cognito TOTP MFA requires a passcode, %w", authApi.ErrMFAUnavailable)
@@ -301,10 +317,10 @@ func (auth *CognitoAuthApi) selectMfaType(session *string, availableChallenges [
 	}
 
 	challengeResponses := map[string]string{
-		"USERNAME": auth.UserConfig.Username,
+		"USERNAME": challengeUsername,
 		"ANSWER":   string(types.ChallengeNameTypeSoftwareTokenMfa),
 	}
-	if secretHash != "" {
+	if secretHash := auth.secretHashFor(challengeUsername); secretHash != "" {
 		challengeResponses["SECRET_HASH"] = secretHash
 	}
 
@@ -318,7 +334,8 @@ func (auth *CognitoAuthApi) selectMfaType(session *string, availableChallenges [
 		return mapSelectionError(err)
 	}
 	if output.ChallengeName == types.ChallengeNameTypeSoftwareTokenMfa {
-		return auth.verifyTOTP(output.Session, secretHash)
+		nextUsername := canonicalChallengeUsername(output.ChallengeParameters, challengeUsername)
+		return auth.verifyTOTP(output.Session, nextUsername)
 	}
 	if hasAuthenticationResult(output.AuthenticationResult) {
 		if auth.ApiConfig.MFARequired {
@@ -368,14 +385,15 @@ func availableMFAChoices(challengeParameters map[string]string, availableChallen
 	return choices
 }
 
-func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, challengeParameters map[string]string, availableChallenges []types.ChallengeNameType, secretHash string) error {
+func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, challengeParameters map[string]string, availableChallenges []types.ChallengeNameType) error {
 	log.Trace().Msgf("cognitoAuthApi.handleChallenge() %s", challenge)
+	challengeUsername := canonicalChallengeUsername(challengeParameters, auth.UserConfig.Username)
 	switch challenge {
 	case types.ChallengeNameTypeSoftwareTokenMfa:
-		return auth.verifyTOTP(session, secretHash)
+		return auth.verifyTOTP(session, challengeUsername)
 	case types.ChallengeNameTypeSelectMfaType:
 		choices := availableMFAChoices(challengeParameters, availableChallenges)
-		return auth.selectMfaType(session, choices, secretHash)
+		return auth.selectMfaType(session, choices, challengeUsername)
 	default:
 		return auth.challengeError(challenge)
 	}
@@ -417,7 +435,7 @@ func (auth *CognitoAuthApi) Auth() error {
 
 	if output.ChallengeName != "" {
 		log.Debug().Msgf("Cognito challenge required: %s", output.ChallengeName)
-		return auth.handleChallenge(output.ChallengeName, output.Session, output.ChallengeParameters, output.AvailableChallenges, secretHash)
+		return auth.handleChallenge(output.ChallengeName, output.Session, output.ChallengeParameters, output.AvailableChallenges)
 	}
 
 	if output.AuthenticationResult != nil {
