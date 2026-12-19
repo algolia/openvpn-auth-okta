@@ -87,8 +87,23 @@ func (auth *OktaAuthApi) getPool() *http.Client {
 	return auth.pool
 }
 
+type preAuthRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type doAuthRequest struct {
+	Fid        string `json:"fid"`
+	StateToken string `json:"stateToken"`
+	PassCode   string `json:"passCode"`
+}
+
+type cancelAuthRequest struct {
+	StateToken string `json:"stateToken"`
+}
+
 // Do an http request to the Okta API using the path and payload provided
-func (auth *OktaAuthApi) oktaReq(method string, path string, data map[string]string) (code int, jsonBody []byte, err error) {
+func (auth *OktaAuthApi) oktaReq(method string, path string, data any) (code int, jsonBody []byte, err error) {
 	if auth.baseRequest == nil {
 		if err := auth.initRequestState(); err != nil {
 			return 0, nil, err
@@ -141,9 +156,9 @@ func (auth *OktaAuthApi) oktaReq(method string, path string, data map[string]str
 func (auth *OktaAuthApi) preAuth() (int, []byte, error) {
 	// https://developer.okta.com/docs/reference/api/authn/#primary-authentication-with-public-application
 	log.Trace().Msg("oktaAuthApi.preAuth()")
-	data := map[string]string{
-		"username": auth.UserConfig.Username,
-		"password": auth.UserConfig.Password,
+	data := preAuthRequest{
+		Username: auth.UserConfig.Username,
+		Password: auth.UserConfig.Password,
 	}
 	return auth.oktaReq(http.MethodPost, "/authn", data)
 }
@@ -152,11 +167,11 @@ func (auth *OktaAuthApi) preAuth() (int, []byte, error) {
 func (auth *OktaAuthApi) doAuth(fid string, stateToken string) (int, []byte, error) {
 	// https://developer.okta.com/docs/reference/api/authn/#verify-call-factor
 	log.Trace().Msg("oktaAuthApi.doAuth()")
-	path := fmt.Sprintf("/authn/factors/%s/verify", fid)
-	data := map[string]string{
-		"fid":        fid,
-		"stateToken": stateToken,
-		"passCode":   auth.UserConfig.Passcode,
+	path := "/authn/factors/" + fid + "/verify"
+	data := doAuthRequest{
+		Fid:        fid,
+		StateToken: stateToken,
+		PassCode:   auth.UserConfig.Passcode,
 	}
 	return auth.oktaReq(http.MethodPost, path, data)
 }
@@ -165,8 +180,8 @@ func (auth *OktaAuthApi) doAuth(fid string, stateToken string) (int, []byte, err
 func (auth *OktaAuthApi) cancelAuth(stateToken string) {
 	// https://developer.okta.com/docs/reference/api/authn/#cancel-transaction
 	log.Trace().Msg("oktaAuthApi.cancelAuth()")
-	data := map[string]string{
-		"stateToken": stateToken,
+	data := cancelAuthRequest{
+		StateToken: stateToken,
 	}
 	_, _, _ = auth.oktaReq(http.MethodPost, "/authn/cancel", data)
 }
