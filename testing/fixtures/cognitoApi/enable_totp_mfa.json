@@ -1,0 +1,4 @@
+{
+  "__type": "EnableSoftwareTokenMFAException",
+  "message": "Software token MFA enable required."
+}

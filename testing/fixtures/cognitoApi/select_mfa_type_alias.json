@@ -1,0 +1,8 @@
+{
+  "ChallengeName": "SELECT_MFA_TYPE",
+  "ChallengeParameters": {
+    "MFAS_CAN_CHOOSE": "[\"SMS_MFA\",\"SOFTWARE_TOKEN_MFA\"]",
+    "USER_ID_FOR_SRP": "canonical-user-id"
+  },
+  "Session": "session"
+}

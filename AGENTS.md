@@ -4,7 +4,7 @@ Guidance for coding agents working on the `v3` branch of this repository.
 
 ## Scope
 
-- `v3` provides a common MFA provider interface for OpenVPN authentication with Okta, Duo and Auth0. The `v2` branch is the older Okta-only implementation; keep v2 compatibility names and architecture out of v3.
+- `v3` provides a common MFA provider interface for OpenVPN authentication with Okta, Duo, Auth0 and Cognito. The `v2` branch is the older Okta-only implementation; keep v2 compatibility names and architecture out of v3.
 - Preserve existing configuration keys, provider behavior, and log formats unless a change explicitly requires otherwise.
 - Treat authentication, TLS pinning, credential handling, and OpenVPN control-file behavior as security-sensitive.
 
@@ -17,9 +17,10 @@ Guidance for coding agents working on the `v3` branch of this repository.
 - `pkg/oktaAuthApi/`: Okta Authentication API provider: preauth, TOTP/Push factors, push polling, allowed groups, and Okta config parsing.
 - `pkg/duoAuthApi/`: Duo Authentication API provider: check/preauth, passcode auth, push device selection/fallback, and Duo config parsing.
 - `pkg/auth0AuthApi/`: Auth0 Authentication API provider using the official `go-auth0` SDK: Resource Owner Password grant, OTP/OOB push MFA, and Auth0 config parsing.
+- `pkg/cognitoAuthApi/`: Amazon Cognito User Pools provider using the official AWS SDK for Go v2: `USER_PASSWORD_AUTH` flow, `SOFTWARE_TOKEN_MFA` TOTP verification, `SELECT_MFA_TYPE` handling, optional `SECRET_HASH`, and Cognito config parsing.
 - `pkg/validator/`: configuration/credential loading, password/TOTP parsing, control-file handling, provider selection, and the main authentication workflow.
 - `pkg/OAtest/`: shared local TLS test server helper (uses `SO_REUSEPORT`).
-- `testing/fixtures/`: JSON fixtures for Okta/Duo/Auth0, validator INI/pinset/via-file fixtures, and test TLS certificate/key.
+- `testing/fixtures/`: JSON fixtures for Okta/Duo/Auth0/Cognito, validator INI/pinset/via-file fixtures, and test TLS certificate/key.
 - `config/api.ini.inc`, `config/pinset.cfg`: example configuration and TLS public-key pin set.
 
 ## Build, test, and lint
@@ -47,12 +48,13 @@ go test ./pkg/authApi -run TestApiInitPool -count=1
 go test ./pkg/oktaAuthApi -run TestOktaSetup -count=1
 go test ./pkg/duoAuthApi -run TestDuo -count=1
 go test ./pkg/auth0AuthApi -run TestAuth0 -count=1
+go test ./pkg/cognitoAuthApi -run TestCognito -count=1
 ```
 
 Testing notes:
 
 - Tests must not contact real Okta, Duo, or other external services. Use fixtures and `gock` HTTP interception.
-- `OAtest.StartTestHttpsServer(t, port)` serves the local test TLS certificate from `testing/fixtures/utils/`. Packages use distinct ports to avoid parallel test collisions: `authApi` 2444, `oktaAuthApi` 2445, `duoAuthApi` 2446, `validator` 2447, `auth0AuthApi` 2448. Keep new packages on distinct ports.
+- `OAtest.StartTestHttpsServer(t, port)` serves the local test TLS certificate from `testing/fixtures/utils/`. Packages use distinct ports to avoid parallel test collisions: `authApi` 2444, `oktaAuthApi` 2445, `duoAuthApi` 2446, `validator` 2447, `auth0AuthApi` 2448, `cognitoAuthApi` 2449. Keep new packages on distinct ports.
 - `OAtest.TLSValidPinset` / `TLSInvalidPinset` correspond to the test certificate.
 - Clean up temporary control files and environment variables with `t.Cleanup`/`t.Setenv`/`defer`.
 - `pkg/validator/validator_test.go` uses a `go:linkname` bridge to `getPool`; keep provider unexported `getPool` helpers available for tests.
@@ -79,7 +81,7 @@ Default pinset paths include:
 - `pinset.cfg`
 - `okta_pinset.cfg`
 
-`[General]` holds `LogLevel`, required `Provider` (`Okta`, `Duo` or `Auth0`), required `Url`, and common options `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush`, and `PasscodeSeparator`.
+`[General]` holds `LogLevel`, required `Provider` (`Okta`, `Duo`, `Auth0` or `Cognito`), required `Url`, and common options `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush`, and `PasscodeSeparator`.
 
 `[OktaAPI]` holds `Token` (required for Okta), `AllowedGroups`, `MFAPushMaxRetries`, and `MFAPushDelaySeconds`.
 
@@ -87,9 +89,11 @@ Default pinset paths include:
 
 `[Auth0API]` holds `ClientId`, `ClientSecret` (both required for Auth0), optional `Realm`, `Audience`, `Scope`, and `MFAPushMaxRetries`/`MFAPushDelaySeconds` (defaults 20 and 3 seconds).
 
+`[CognitoAPI]` holds `ClientId` and `Region` (both required for Cognito) and optional `ClientSecret` (required only for confidential application clients).
+
 Validation rules that must remain enforced:
 
-- `Provider` must be `Okta`, `Duo` or `Auth0`.
+- `Provider` must be `Okta`, `Duo`, `Auth0` or `Cognito`.
 - `Url` is required.
 - `PasscodeSeparator` must be empty or one byte/character long.
 - Okta `Token` is required.
@@ -97,6 +101,8 @@ Validation rules that must remain enforced:
 - Duo `Ikey` and `Skey` are required.
 - Auth0 `ClientId` and `ClientSecret` are required.
 - Auth0 `MFAPushDelaySeconds` and `MFAPushMaxRetries` must be greater than `0`.
+- Cognito `ClientId` and `Region` are required.
+- Cognito `Url` must be an HTTPS origin without path, query, fragment or user info.
 - `AllowedGroups` entries are comma-separated and trimmed.
 - Pinset lines are trimmed and comment/blank lines are ignored.
 
@@ -108,15 +114,16 @@ Validation rules that must remain enforced:
 4. Okta flow: prechecks check allowed groups, preauth, then TOTP/Push verification; push uses `waitForPush` with configured delay/retries and cancels transactions on failure where appropriate.
 5. Duo flow: `Check`, `Preauth`, then `allow`/`auth`/`deny`/`enroll` handling; `auth` uses passcode or push-capable devices sequentially with TOTP-to-push fallback when configured. Duo requests include `ipaddr` when `ClientIp` is set.
 6. Auth0 flow: Resource Owner Password grant via `go-auth0`; an `mfa_required` error supplies `mfa_token`, then OTP verification (`mfa-otp` grant) or OOB challenge/polling (`mfa-oob` grant) is used, with optional TOTP-to-push fallback. Setup creates the SDK client via the shared pinned `ApiInitPool` client (`WithClient`), and all Auth0 requests carry `auth0-forwarded-for` when `ClientIp` is set.
-7. Results go to the OpenVPN control file in deferred mode (`"1"` valid, `"0"` invalid), or process exit status in script mode.
+7. Cognito flow: `InitiateAuth` with `USER_PASSWORD_AUTH`; `SOFTWARE_TOKEN_MFA` challenges are answered with `RespondToAuthChallenge` using the user's passcode, `SELECT_MFA_TYPE` selects `SOFTWARE_TOKEN_MFA` first, and `SECRET_HASH` is computed when `ClientSecret` is configured. Setup uses the AWS SDK for Go v2 client with the shared pinned `ApiInitPool` client, anonymous credentials, the configured HTTPS endpoint, and `NopRetryer` so authentication attempts are never retried automatically.
+8. Results go to the OpenVPN control file in deferred mode (`"1"` valid, `"0"` invalid), or process exit status in script mode.
 
 Security and correctness invariants:
 
-- TLS public-key pinning must be enforced on the probe connection and on every API transport TLS handshake (`VerifyConnection`), and must fail closed when no non-CA certificate is available. Okta, Duo and Auth0 use the shared `ApiInitPool`.
+- TLS public-key pinning must be enforced on the probe connection and on every API transport TLS handshake (`VerifyConnection`), and must fail closed when no non-CA certificate is available. Okta, Duo, Auth0 and Cognito use the shared `ApiInitPool`.
 - `NormalizeURL` must keep explicit `http://`/`https://` handling and default scheme-less URLs to `https://`.
 - Every deferred-mode failure path must write a negative result to the control file so OpenVPN does not wait indefinitely: setup failures, config/pinset/credential failures, provider setup failures, authentication errors, and C worker fork/`dlopen`/`dlsym`/allocation failures.
 - The C plugin uses the double-fork technique; do not install or replace OpenVPN's `SIGCHLD` handler or reap unrelated children.
-- Do not log or write credentials, provider secrets, the Okta SSWS API token, or the Auth0 ClientSecret.
+- Do not log or write credentials, provider secrets, the Okta SSWS API token, the Auth0 ClientSecret, or the Cognito ClientSecret.
 - Keep `MFAPushDelaySeconds` bounded above zero; `waitForPush` (Okta) and Auth0 push polling must sleep between polls.
 - Keep control-file permission checks intact; configuration and pinset files should remain readable only by root/OpenVPN, and credentials must not be written to disk in deferred mode.
 
@@ -131,6 +138,7 @@ Security and correctness invariants:
 
 - Providers implement `authApi.AuthApi`: `Setup`, `ParseConfig`, `GetApiConfig`, `GetUserConfig`, `Auth`.
 - Auth0 uses `github.com/auth0/go-auth0` with `WithClient` (pinned transport), `WithNoRetries`, and client credentials; keep the SDK client on the shared pinned pool. Auth0 setup fetches `/.well-known/jwks.json` through the SDK for ID token validation.
+- Cognito uses `github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider` with the shared pinned `ApiInitPool` client, `aws.AnonymousCredentials{}`, `aws.NopRetryer{}`, and `BaseEndpoint` constrained to an HTTPS origin. Never log tokens, passwords, ClientSecret or computed SECRET_HASH values; user-not-found and invalid-credentials errors share the same client-visible message to avoid username enumeration.
 - Use shared errors from `pkg/authApi` (`ErrPushFailed`, `ErrTOTPFailed`, `ErrMFAUnavailable`, `ErrMFARequired`, `ErrEnrollNeeded`, `ErrPreauthUnknownStatus`) where applicable; keep error strings lowercase and wrap underlying errors with `%w`.
 - Preserve the existing `[auth-validator:<session-uuid>]` log format and username attribution after `setLogUser`.
 - Run `gofmt`, `go vet ./...`, and `golangci-lint run ./...` before committing.

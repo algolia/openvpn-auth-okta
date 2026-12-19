@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 )
 
@@ -38,6 +39,12 @@ func TestReadConfigFile(t *testing.T) {
 		{
 			"Valid Auth0 config file - success",
 			"../../testing/fixtures/validator/valid-auth0.ini",
+			"",
+			"",
+		},
+		{
+			"Valid Cognito config file - success",
+			"../../testing/fixtures/validator/valid-cognito.ini",
 			"",
 			"",
 		},
@@ -114,6 +121,18 @@ func TestReadConfigFile(t *testing.T) {
 			"invalid MFAPushDelaySeconds",
 		},
 		{
+			"Invalid config file - missing Cognito param - failure",
+			"../../testing/fixtures/validator/invalid_cognito_credentials.ini",
+			"",
+			"missing param ClientId",
+		},
+		{
+			"Invalid config file - missing Cognito region - failure",
+			"../../testing/fixtures/validator/invalid_cognito_region.ini",
+			"",
+			"missing param Region",
+		},
+		{
 			"Invalid config file - missing delimiter - failure",
 			"../../testing/fixtures/validator/invalid2.ini",
 			"",
@@ -165,6 +184,13 @@ func TestReadConfigFile(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReadConfigFileSelectsCognitoProvider(t *testing.T) {
+	v := New()
+	v.configFile = "../../testing/fixtures/validator/valid-cognito.ini"
+	assert.NoError(t, v.readConfigFile())
+	assert.IsType(t, &cognitoAuthApi.CognitoAuthApi{}, v.api)
 }
 
 func TestLoadPinset(t *testing.T) {

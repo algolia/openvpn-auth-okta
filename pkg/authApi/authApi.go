@@ -36,10 +36,10 @@ var (
 	ErrPreauthUnknownStatus = errors.New("unknown preauth status")
 )
 
-// Contains the configuration for the Okta API connection
+// Contains the configuration for the authentication API connection
 // Those configuration options are read from api.ini
 type APIConfig struct {
-	// Should be either Okta, Duo or Auth0
+	// Should be either Okta, Duo, Auth0 or Cognito
 	Provider string
 
 	// auth API server url, ie https://example.oktapreview.com

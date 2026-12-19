@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/auth0AuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 	"gopkg.in/ini.v1"
@@ -90,9 +91,10 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 		// Identify the MFA provider from the "General" section
 		apiConfig.Provider = cfg.Section("General").Key("Provider").In(
 			"",
-			[]string{"Okta", "Duo", "Auth0"})
+			[]string{"Okta", "Duo", "Auth0", "Cognito"})
 
-		if apiConfig.Provider != "Duo" && apiConfig.Provider != "Okta" && apiConfig.Provider != "Auth0" {
+		if apiConfig.Provider != "Duo" && apiConfig.Provider != "Okta" &&
+			apiConfig.Provider != "Auth0" && apiConfig.Provider != "Cognito" {
 			log.Error().Msgf("Unsupported MFA provider %s in \"%s\"",
 				apiConfig.Provider,
 				cfgFile)
@@ -114,6 +116,11 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			auth0Api := auth0AuthApi.New()
 			auth0Api.ApiConfig = apiConfig
 			validator.api = auth0Api
+
+		case "Cognito":
+			cognitoApi := cognitoAuthApi.New()
+			cognitoApi.ApiConfig = apiConfig
+			validator.api = cognitoApi
 		}
 
 		if err = validator.api.ParseConfig(cfg); err != nil {
