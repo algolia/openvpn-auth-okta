@@ -380,6 +380,14 @@ func TestCognitoAuthMFA(t *testing.T) {
 			},
 			errIs: authApi.ErrMFAUnavailable,
 		},
+		{
+			testName: "Select MFA type without TOTP available",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "select_mfa_type_no_totp.json"),
+			},
+			errIs: authApi.ErrMFAUnavailable,
+		},
 	}
 	commonCognitoTest(authTests, t)
 }

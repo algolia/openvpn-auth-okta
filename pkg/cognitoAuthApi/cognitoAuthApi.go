@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
@@ -240,10 +241,13 @@ func (auth *CognitoAuthApi) verifyTOTP(session *string, secretHash string) error
 	return fmt.Errorf("cognito TOTP MFA returned no token, %w", authApi.ErrTOTPFailed)
 }
 
-func (auth *CognitoAuthApi) selectMfaType(session *string, secretHash string) error {
+func (auth *CognitoAuthApi) selectMfaType(session *string, availableChallenges []types.ChallengeNameType, secretHash string) error {
 	log.Trace().Msg("cognitoAuthApi.selectMfaType()")
 	if auth.UserConfig.Passcode == "" {
 		return fmt.Errorf("cognito TOTP MFA requires a passcode, %w", authApi.ErrMFAUnavailable)
+	}
+	if !slices.Contains(availableChallenges, types.ChallengeNameTypeSoftwareTokenMfa) {
+		return fmt.Errorf("no cognito TOTP MFA available in MFA selection challenge, %w", authApi.ErrMFAUnavailable)
 	}
 	if session == nil || *session == "" {
 		return fmt.Errorf("cognito MFA selection challenge returned no session, %w", authApi.ErrMFAUnavailable)
@@ -299,13 +303,13 @@ func (auth *CognitoAuthApi) challengeError(challenge types.ChallengeNameType) er
 	}
 }
 
-func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, secretHash string) error {
+func (auth *CognitoAuthApi) handleChallenge(challenge types.ChallengeNameType, session *string, availableChallenges []types.ChallengeNameType, secretHash string) error {
 	log.Trace().Msgf("cognitoAuthApi.handleChallenge() %s", challenge)
 	switch challenge {
 	case types.ChallengeNameTypeSoftwareTokenMfa:
 		return auth.verifyTOTP(session, secretHash)
 	case types.ChallengeNameTypeSelectMfaType:
-		return auth.selectMfaType(session, secretHash)
+		return auth.selectMfaType(session, availableChallenges, secretHash)
 	default:
 		return auth.challengeError(challenge)
 	}
@@ -347,7 +351,7 @@ func (auth *CognitoAuthApi) Auth() error {
 
 	if output.ChallengeName != "" {
 		log.Debug().Msgf("Cognito challenge required: %s", output.ChallengeName)
-		return auth.handleChallenge(output.ChallengeName, output.Session, secretHash)
+		return auth.handleChallenge(output.ChallengeName, output.Session, output.AvailableChallenges, secretHash)
 	}
 
 	if output.AuthenticationResult != nil {
