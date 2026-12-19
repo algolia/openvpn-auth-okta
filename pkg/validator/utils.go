@@ -26,6 +26,12 @@ import (
 
 const passcodeLen int = 6
 
+var (
+	passcodeRegex = regexp.MustCompile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
+	usernameRegex = regexp.MustCompile(`^([[:alnum:]]|[_\-\.@])*$`)
+	commentRegex  = regexp.MustCompile(`^[[:blank:]]*#`)
+)
+
 // Parse the password looking for an TOTP
 func (validator *OpenVPNValidator) parsePassword() {
 	log.Trace().Msg("validator.parsePassword()")
@@ -35,8 +41,7 @@ func (validator *OpenVPNValidator) parsePassword() {
 	// then extract the user password (first) and the OTP
 	userConfig := validator.api.GetUserConfig()
 
-	r, _ := regexp.Compile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
-	idx := r.FindStringIndex(userConfig.Password)
+	idx := passcodeRegex.FindStringIndex(userConfig.Password)
 
 	if idx != nil {
 		if len(separator) == 1 && idx[0]-1 > 0 && userConfig.Password[idx[0]-1] == separator[0] {
@@ -90,8 +95,7 @@ func checkUsernameFormat(name string) bool {
 	the username string must consist only of these characters:
 	alphanumeric, underbar ('_'), dash ('-'), dot ('.'), or at ('@').
 	*/
-	match, _ := regexp.MatchString(`^([[:alnum:]]|[_\-\.@])*$`, name)
-	return match
+	return usernameRegex.MatchString(name)
 }
 
 // Check that path is not group or other writable
@@ -125,9 +129,8 @@ func removeEmptyStrings(s []string) []string {
 // remove all comments from string slice
 func removeComments(s []string) []string {
 	var r []string
-	reg, _ := regexp.Compile(`^[[:blank:]]*#`)
 	for _, str := range s {
-		if match := reg.MatchString(str); !match {
+		if !commentRegex.MatchString(str) {
 			r = append(r, str)
 		}
 	}
