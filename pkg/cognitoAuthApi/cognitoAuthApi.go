@@ -169,6 +169,13 @@ func mapTOTPError(err error) error {
 			authApi.ErrEnrollNeeded)
 	}
 
+	var tooManyRequests *types.TooManyRequestsException
+	var limitExceeded *types.LimitExceededException
+	if errors.As(err, &tooManyRequests) || errors.As(err, &limitExceeded) {
+		log.Warn().Msgf("Cognito TOTP MFA rate limit exceeded: %s", describeCognitoError(err))
+		return fmt.Errorf("cognito TOTP MFA failed: %s", describeCognitoError(err))
+	}
+
 	var apiErr smithy.APIError
 	if errors.As(err, &apiErr) {
 		log.Debug().Msgf("Cognito TOTP MFA authentication failed: %s", describeCognitoError(err))

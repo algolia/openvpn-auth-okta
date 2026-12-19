@@ -326,6 +326,24 @@ func TestCognitoAuthMFA(t *testing.T) {
 			errIs: authApi.ErrMFAUnavailable,
 		},
 		{
+			testName: "TOTP MFA rate limit is not a TOTP failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusBadRequest, "TooManyRequestsException", "too_many_requests.json"),
+			},
+			errMsg: "cognito TOTP MFA failed: TooManyRequestsException: Too many requests.",
+		},
+		{
+			testName: "TOTP MFA limit exceeded is not a TOTP failure",
+			passcode: passcode,
+			requests: []cognitoRequest{
+				initiateRequest(http.StatusOK, "", "mfa_required.json"),
+				totpRequest(http.StatusBadRequest, "LimitExceededException", "limit_exceeded.json"),
+			},
+			errMsg: "cognito TOTP MFA failed: LimitExceededException: Limit exceeded.",
+		},
+		{
 			testName: "TOTP MFA required without passcode",
 			requests: []cognitoRequest{
 				initiateRequest(http.StatusOK, "", "mfa_required.json"),
