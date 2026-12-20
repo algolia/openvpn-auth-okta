@@ -1,0 +1,7 @@
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ2cG4tdGVzdCIsInByZWZlcnJlZF91c2VybmFtZSI6InZwbi10ZXN0IiwiYW1yIjpbInB3ZCIsIm90cCJdfQ.test-signature",
+  "expires_in": 300,
+  "token_type": "Bearer",
+  "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ2cG4tdGVzdCIsInByZWZlcnJlZF91c2VybmFtZSI6InZwbi10ZXN0IiwiYW1yIjpbInB3ZCIsIm90cCJdfQ.test-signature",
+  "scope": "openid profile email"
+}

@@ -1,0 +1,6 @@
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ2cG4tdGVzdCIsInByZWZlcnJlZF91c2VybmFtZSI6InZwbi10ZXN0IiwiYW1yIjpbInB3ZCJdfQ.test-signature",
+  "expires_in": 300,
+  "token_type": "Bearer",
+  "scope": "openid profile email"
+}
