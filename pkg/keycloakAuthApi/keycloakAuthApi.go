@@ -154,21 +154,21 @@ func mapKeycloakError(status int, response keycloakTokenResponse) error {
 			return fmt.Errorf("keycloak authentication failed: invalid_grant: %s", description)
 		}
 	case "invalid_client":
-		log.Debug().Msg("Keycloak authentication rejected: invalid client credentials")
+		log.Error().Msg("Keycloak authentication rejected: invalid client credentials")
 		return errors.New("keycloak authentication failed: invalid client credentials")
 	case "unauthorized_client":
-		log.Debug().Msg("Keycloak authentication rejected: client not allowed for direct access grants")
+		log.Error().Msg("Keycloak authentication rejected: client not allowed for direct access grants")
 		return errors.New("keycloak authentication failed: client not allowed for direct access grants")
 	default:
 		if code != "" {
 			if description != "" {
-				log.Debug().Msgf("Keycloak authentication failed: %s: %s", code, description)
+				log.Error().Msgf("Keycloak authentication failed: %s: %s", code, description)
 				return fmt.Errorf("keycloak authentication failed: %s: %s", code, description)
 			}
-			log.Debug().Msgf("Keycloak authentication failed: %s", code)
+			log.Error().Msgf("Keycloak authentication failed: %s", code)
 			return fmt.Errorf("keycloak authentication failed: %s", code)
 		}
-		log.Debug().Msgf("Keycloak authentication failed: unexpected HTTP status %d", status)
+		log.Error().Msgf("Keycloak authentication failed: unexpected HTTP status %d", status)
 		return fmt.Errorf("keycloak authentication failed: unexpected HTTP status %d", status)
 	}
 }
