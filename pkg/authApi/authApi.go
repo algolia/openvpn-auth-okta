@@ -39,7 +39,7 @@ var (
 // Contains the configuration for the authentication API connection
 // Those configuration options are read from api.ini
 type APIConfig struct {
-	// Should be either Okta, Duo, Auth0 or Cognito
+	// Should be either Okta, Duo, Auth0, Cognito or Keycloak
 	Provider string
 
 	// auth API server url, ie https://example.oktapreview.com

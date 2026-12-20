@@ -17,6 +17,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/keycloakAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 )
 
@@ -45,6 +46,12 @@ func TestReadConfigFile(t *testing.T) {
 		{
 			"Valid Cognito config file - success",
 			"../../testing/fixtures/validator/valid-cognito.ini",
+			"",
+			"",
+		},
+		{
+			"Valid Keycloak config file - success",
+			"../../testing/fixtures/validator/valid-keycloak.ini",
 			"",
 			"",
 		},
@@ -133,6 +140,18 @@ func TestReadConfigFile(t *testing.T) {
 			"missing param Region",
 		},
 		{
+			"Invalid config file - missing Keycloak credentials - failure",
+			"../../testing/fixtures/validator/invalid_keycloak_credentials.ini",
+			"",
+			"missing param ClientId",
+		},
+		{
+			"Invalid config file - missing Keycloak realm - failure",
+			"../../testing/fixtures/validator/invalid_keycloak_realm.ini",
+			"",
+			"missing param Realm",
+		},
+		{
 			"Invalid config file - missing delimiter - failure",
 			"../../testing/fixtures/validator/invalid2.ini",
 			"",
@@ -191,6 +210,13 @@ func TestReadConfigFileSelectsCognitoProvider(t *testing.T) {
 	v.configFile = "../../testing/fixtures/validator/valid-cognito.ini"
 	assert.NoError(t, v.readConfigFile())
 	assert.IsType(t, &cognitoAuthApi.CognitoAuthApi{}, v.api)
+}
+
+func TestReadConfigFileSelectsKeycloakProvider(t *testing.T) {
+	v := New()
+	v.configFile = "../../testing/fixtures/validator/valid-keycloak.ini"
+	assert.NoError(t, v.readConfigFile())
+	assert.IsType(t, &keycloakAuthApi.KeycloakAuthApi{}, v.api)
 }
 
 func TestLoadPinset(t *testing.T) {
