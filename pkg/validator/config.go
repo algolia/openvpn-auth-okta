@@ -13,6 +13,7 @@ package validator
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/auth0AuthApi"
@@ -44,6 +45,7 @@ var (
 		"pinset.cfg",
 		"okta_pinset.cfg",
 	}
+	supportedProviders = []string{"Okta", "Duo", "Auth0", "Cognito", "Keycloak"}
 )
 
 // Read the ini file containing the API config
@@ -92,11 +94,9 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 		// Identify the MFA provider from the "General" section
 		apiConfig.Provider = cfg.Section("General").Key("Provider").In(
 			"",
-			[]string{"Okta", "Duo", "Auth0", "Cognito", "Keycloak"})
+			supportedProviders)
 
-		if apiConfig.Provider != "Duo" && apiConfig.Provider != "Okta" &&
-			apiConfig.Provider != "Auth0" && apiConfig.Provider != "Cognito" &&
-			apiConfig.Provider != "Keycloak" {
+		if !slices.Contains(supportedProviders, apiConfig.Provider) {
 			log.Error().Msgf("Unsupported MFA provider %s in \"%s\"",
 				apiConfig.Provider,
 				cfgFile)
