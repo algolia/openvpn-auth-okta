@@ -79,7 +79,7 @@ func TestOktaAuthenticate(t *testing.T) {
 				},
 			},
 			false,
-			"authentication failed",
+			"authentication failed: pre-authentication failed",
 		},
 	}
 

@@ -12,6 +12,7 @@ package validator
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 
@@ -142,7 +143,8 @@ func (validator *OpenVPNValidator) Authenticate() error {
 	}
 
 	if err := validator.api.Auth(); err != nil {
-		return errors.New("authentication failed")
+		log.Warn().Msgf("Authentication failed: %s", err)
+		return fmt.Errorf("authentication failed: %w", err)
 	}
 
 	validator.isUserValid = true

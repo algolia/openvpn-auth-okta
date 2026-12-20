@@ -73,7 +73,7 @@ func TestDuoAuthenticate(t *testing.T) {
 				{http.MethodPost, "/auth/v2/auth", http.StatusOK, "auth_deny.json"},
 			},
 			false,
-			"authentication failed",
+			"authentication failed: push MFA failed",
 		},
 	}
 
