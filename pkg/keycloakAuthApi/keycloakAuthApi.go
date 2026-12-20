@@ -136,23 +136,12 @@ func mapKeycloakError(status int, response keycloakTokenResponse) error {
 	description := strings.TrimSpace(response.ErrorDescription)
 	switch code {
 	case "invalid_grant":
-		switch {
-		case description == "" || strings.EqualFold(description, "Invalid user credentials"):
-			// Keycloak uses the same response for an unknown user, a wrong
-			// password, a missing OTP and a wrong OTP. Keep the message generic
-			// to avoid username or MFA-stage enumeration.
-			log.Debug().Msg("Keycloak authentication rejected: invalid credentials")
-			return errors.New("keycloak authentication failed: invalid credentials")
-		case strings.EqualFold(description, "Account is not fully set up"):
-			log.Warn().Msg("Keycloak account is not fully set up")
-			return errors.New("keycloak authentication failed: account is not fully set up")
-		case strings.EqualFold(description, "Account disabled"):
-			log.Warn().Msg("Keycloak account disabled")
-			return errors.New("keycloak authentication failed: account disabled")
-		default:
-			log.Debug().Msgf("Keycloak authentication rejected: invalid_grant: %s", description)
-			return fmt.Errorf("keycloak authentication failed: invalid_grant: %s", description)
-		}
+		// Keycloak uses invalid_grant for an unknown user, a wrong password,
+		// missing/wrong OTP, disabled accounts and incomplete accounts. Keep
+		// the client-visible error and log message generic to avoid username
+		// or account/MFA-stage enumeration.
+		log.Debug().Msg("Keycloak authentication rejected: invalid credentials")
+		return errors.New("keycloak authentication failed: invalid credentials")
 	case "invalid_client":
 		log.Error().Msg("Keycloak authentication rejected: invalid client credentials")
 		return errors.New("keycloak authentication failed: invalid client credentials")
