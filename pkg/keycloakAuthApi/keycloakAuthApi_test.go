@@ -265,25 +265,25 @@ func TestKeycloakAuthLogin(t *testing.T) {
 			errMsg: "keycloak authentication failed: invalid credentials",
 		},
 		{
-			testName: "Account is not fully set up",
+			testName: "Account is not fully set up stays generic",
 			requests: []keycloakRequest{
 				keycloakRequestFor(keycloakForm(nil, nil), http.StatusBadRequest, "account_not_fully_set_up.json"),
 			},
-			errMsg: "keycloak authentication failed: account is not fully set up",
+			errMsg: "keycloak authentication failed: invalid credentials",
 		},
 		{
-			testName: "Account disabled",
+			testName: "Account disabled stays generic",
 			requests: []keycloakRequest{
 				keycloakRequestFor(keycloakForm(nil, nil), http.StatusBadRequest, "account_disabled.json"),
 			},
-			errMsg: "keycloak authentication failed: account disabled",
+			errMsg: "keycloak authentication failed: invalid credentials",
 		},
 		{
-			testName: "Invalid grant with custom description",
+			testName: "Invalid grant with custom description stays generic",
 			requests: []keycloakRequest{
 				keycloakRequestFor(keycloakForm(nil, nil), http.StatusBadRequest, "invalid_grant_custom.json"),
 			},
-			errMsg: "keycloak authentication failed: invalid_grant: Token is not active",
+			errMsg: "keycloak authentication failed: invalid credentials",
 		},
 		{
 			testName: "Invalid client",
@@ -649,6 +649,14 @@ func TestMapKeycloakError(t *testing.T) {
 	assert.EqualError(t, mapKeycloakError(http.StatusBadRequest, keycloakTokenResponse{
 		Error:            "invalid_grant",
 		ErrorDescription: "Invalid user credentials",
+	}), "keycloak authentication failed: invalid credentials")
+	assert.EqualError(t, mapKeycloakError(http.StatusBadRequest, keycloakTokenResponse{
+		Error:            "invalid_grant",
+		ErrorDescription: "Account disabled",
+	}), "keycloak authentication failed: invalid credentials")
+	assert.EqualError(t, mapKeycloakError(http.StatusBadRequest, keycloakTokenResponse{
+		Error:            "invalid_grant",
+		ErrorDescription: "Token is not active",
 	}), "keycloak authentication failed: invalid credentials")
 	assert.EqualError(t, mapKeycloakError(http.StatusBadRequest, keycloakTokenResponse{
 		Error: "invalid_request",
