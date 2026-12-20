@@ -35,13 +35,21 @@ func keycloakTokenURL(rawURL, realm string) (string, error) {
 	if u.Hostname() == "" {
 		return "", errors.New("invalid auth API URL: missing hostname")
 	}
-	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return "", errors.New("invalid auth API URL: must not contain query, fragment or user info")
+	}
+	if strings.Contains(u.EscapedPath(), "%") {
+		return "", errors.New("invalid auth API URL: path must not contain percent-encoded characters")
+	}
+	for segment := range strings.SplitSeq(strings.Trim(u.Path, "/"), "/") {
+		if segment == "." || segment == ".." {
+			return "", errors.New("invalid auth API URL: path must not contain dot segments")
+		}
 	}
 	if realm == "" {
 		return "", errors.New("missing param Realm")
 	}
-	if strings.ContainsAny(realm, "/?#") {
+	if realm == "." || realm == ".." || strings.ContainsAny(realm, "/?#%\\") {
 		return "", errors.New("invalid keycloak realm")
 	}
 	tokenURL, err := url.JoinPath(u.String(), "realms", realm, "protocol/openid-connect/token")

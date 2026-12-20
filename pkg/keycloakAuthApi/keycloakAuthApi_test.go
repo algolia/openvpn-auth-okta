@@ -402,6 +402,24 @@ func TestKeycloakTokenURL(t *testing.T) {
 			errMsg: "must not contain query, fragment or user info",
 		},
 		{
+			name:   "Empty query rejected",
+			rawURL: "https://keycloak.example.com?",
+			realm:  "openvpn",
+			errMsg: "must not contain query, fragment or user info",
+		},
+		{
+			name:   "URL path dot segment rejected",
+			rawURL: "https://keycloak.example.com/auth/../evil",
+			realm:  "openvpn",
+			errMsg: "path must not contain dot segments",
+		},
+		{
+			name:   "URL path percent encoding rejected",
+			rawURL: "https://keycloak.example.com/auth%2Fevil",
+			realm:  "openvpn",
+			errMsg: "path must not contain percent-encoded characters",
+		},
+		{
 			name:   "Missing realm rejected",
 			rawURL: "https://keycloak.example.com",
 			realm:  "",
@@ -411,6 +429,30 @@ func TestKeycloakTokenURL(t *testing.T) {
 			name:   "Realm with path separator rejected",
 			rawURL: "https://keycloak.example.com",
 			realm:  "openvpn/realm",
+			errMsg: "invalid keycloak realm",
+		},
+		{
+			name:   "Realm dot rejected",
+			rawURL: "https://keycloak.example.com",
+			realm:  ".",
+			errMsg: "invalid keycloak realm",
+		},
+		{
+			name:   "Realm dot dot rejected",
+			rawURL: "https://keycloak.example.com",
+			realm:  "..",
+			errMsg: "invalid keycloak realm",
+		},
+		{
+			name:   "Realm percent encoding rejected",
+			rawURL: "https://keycloak.example.com",
+			realm:  "open%76pn",
+			errMsg: "invalid keycloak realm",
+		},
+		{
+			name:   "Realm backslash rejected",
+			rawURL: "https://keycloak.example.com",
+			realm:  "open\\vpn",
 			errMsg: "invalid keycloak realm",
 		},
 	}
