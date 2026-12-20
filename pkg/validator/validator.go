@@ -21,6 +21,7 @@ import (
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/duoAuthApi"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/keycloakAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/oktaAuthApi"
 )
 
@@ -28,6 +29,7 @@ type OktaAuthApi = oktaAuthApi.OktaAuthApi
 type DuoAuthApi = duoAuthApi.DuoAuthApi
 type Auth0AuthApi = auth0AuthApi.Auth0AuthApi
 type CognitoAuthApi = cognitoAuthApi.CognitoAuthApi
+type KeycloakAuthApi = keycloakAuthApi.KeycloakAuthApi
 
 type OpenVPNValidator struct {
 	configFile      string
