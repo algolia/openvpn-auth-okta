@@ -175,8 +175,7 @@ func (auth *KeycloakAuthApi) tokenForm() url.Values {
 		form.Set("scope", auth.ProviderConfig.Scope)
 	}
 	if auth.UserConfig.Passcode != "" {
-		// Keycloak's direct grant OTP validator reads the "otp" form parameter
-		// (with "totp" kept as a legacy fallback).
+		// Keycloak's direct grant OTP validator reads the "otp" form parameter.
 		form.Set("otp", auth.UserConfig.Passcode)
 	}
 	return form
