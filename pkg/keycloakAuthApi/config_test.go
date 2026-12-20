@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2026-Present Algolia
+//
+// SPDX-License-Identifier: MPL-2.0
+//
+// Copyright 2026-Present Algolia
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+package keycloakAuthApi
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"gopkg.in/ini.v1"
+)
+
+func TestParseConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		errMsg  string
+	}{
+		{
+			name: "Parse valid Keycloak config with client secret and scope",
+			content: `
+[KeycloakAPI]
+ClientId: client-id
+ClientSecret: client-secret
+Realm: openvpn
+Scope: openid profile email
+`,
+		},
+		{
+			name: "Parse valid Keycloak public client config",
+			content: `
+[KeycloakAPI]
+ClientId: client-id
+Realm: openvpn
+`,
+		},
+		{
+			name: "Missing client ID",
+			content: `
+[KeycloakAPI]
+Realm: openvpn
+`,
+			errMsg: "missing param ClientId",
+		},
+		{
+			name: "Missing realm",
+			content: `
+[KeycloakAPI]
+ClientId: client-id
+`,
+			errMsg: "missing param Realm",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := ini.Load([]byte(test.content))
+			assert.NoError(t, err)
+			a := New()
+			err = a.ParseConfig(cfg)
+			if test.errMsg == "" {
+				assert.NoError(t, err)
+				assert.Equal(t, "client-id", a.ProviderConfig.ClientId)
+				assert.Equal(t, "openvpn", a.ProviderConfig.Realm)
+			} else if assert.Error(t, err) {
+				assert.Contains(t, err.Error(), test.errMsg)
+			}
+		})
+	}
+}
