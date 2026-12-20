@@ -22,21 +22,27 @@ import (
 	"time"
 
 	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
 
-const passcodeLen int = 6
+var usernameRegex = regexp.MustCompile(`^([[:alnum:]]|[_\-\.@])*$`)
 
-var (
-	passcodeRegex = regexp.MustCompile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
-	usernameRegex = regexp.MustCompile(`^([[:alnum:]]|[_\-\.@])*$`)
-)
+type otpLengthProvider interface {
+	GetOTPLength() int
+}
 
 // Parse the password looking for an TOTP
 func (validator *OpenVPNValidator) parsePassword() {
 	log.Trace().Msg("validator.parsePassword()")
-	separator := validator.api.GetApiConfig().PasscodeSeparator
-	// If the password provided by the user is longer than a OTP (6 cars)
-	// and the last 6 caracters are digits
+	apiConfig := validator.api.GetApiConfig()
+	separator := apiConfig.PasscodeSeparator
+	passcodeLen := authApi.DefaultPasscodeLength
+	if provider, ok := validator.api.(otpLengthProvider); ok {
+		passcodeLen = provider.GetOTPLength()
+	}
+	passcodeRegex := regexp.MustCompile("[0-9]{" + strconv.Itoa(passcodeLen) + "}$")
+	// If the password provided by the user is longer than an OTP and
+	// the last passcodeLen characters are digits
 	// then extract the user password (first) and the OTP
 	userConfig := validator.api.GetUserConfig()
 

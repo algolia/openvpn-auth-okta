@@ -19,9 +19,10 @@ import (
 
 func TestParseConfig(t *testing.T) {
 	tests := []struct {
-		name    string
-		content string
-		errMsg  string
+		name              string
+		content           string
+		expectedOTPLength int
+		errMsg            string
 	}{
 		{
 			name: "Parse valid Keycloak config with client secret and scope",
@@ -32,6 +33,7 @@ ClientSecret: client-secret
 Realm: openvpn
 Scope: openid profile email
 `,
+			expectedOTPLength: 6,
 		},
 		{
 			name: "Parse valid Keycloak public client config",
@@ -40,6 +42,27 @@ Scope: openid profile email
 ClientId: client-id
 Realm: openvpn
 `,
+			expectedOTPLength: 6,
+		},
+		{
+			name: "Parse valid Keycloak config with eight digit OTP",
+			content: `
+[KeycloakAPI]
+ClientId: client-id
+Realm: openvpn
+OTPLength: 8
+`,
+			expectedOTPLength: 8,
+		},
+		{
+			name: "Invalid Keycloak OTP length",
+			content: `
+[KeycloakAPI]
+ClientId: client-id
+Realm: openvpn
+OTPLength: 7
+`,
+			errMsg: "invalid param OTPLength: must be 6 or 8",
 		},
 		{
 			name: "Missing client ID",
@@ -69,6 +92,7 @@ ClientId: client-id
 				assert.NoError(t, err)
 				assert.Equal(t, "client-id", a.ProviderConfig.ClientId)
 				assert.Equal(t, "openvpn", a.ProviderConfig.Realm)
+				assert.Equal(t, test.expectedOTPLength, a.GetOTPLength())
 			} else if assert.Error(t, err) {
 				assert.Contains(t, err.Error(), test.errMsg)
 			}

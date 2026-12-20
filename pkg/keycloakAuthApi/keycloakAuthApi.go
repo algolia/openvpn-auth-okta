@@ -39,6 +39,9 @@ type ProviderApiConfig struct {
 
 	// Optional OIDC scope (for example "openid profile email")
 	Scope string
+
+	// Number of digits in Keycloak OTP codes (6 or 8, default 6)
+	OTPLength int
 }
 
 type KeycloakAuthApi struct {
