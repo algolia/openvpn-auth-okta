@@ -7,7 +7,7 @@
 
 # Introduction
 
-This offers a set of lib and binary to authenticate users against extenal auth providers (as of today [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/), [Duo Authentication API](https://duo.com/docs/authapi), [Auth0 Authentication API](https://auth0.com/docs/api/authentication) and [Amazon Cognito User Pools API](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html)), with support for MFA (TOTP or PUSH only).
+This offers a set of lib and binary to authenticate users against extenal auth providers (as of today [Okta Authentication API](https://developer.okta.com/docs/reference/api/authn/), [Duo Authentication API](https://duo.com/docs/authapi), [Auth0 Authentication API](https://auth0.com/docs/api/authentication), [Amazon Cognito User Pools API](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html) and [Keycloak OpenID Connect](https://www.keycloak.org/securing-apps/oidc-layers)), with support for MFA (TOTP or PUSH only).
 It also offers a plugin for OpenVPN (Community Edition) using the lib mentionned above.
 
 > :exclamation: Note: The plugin does not work with OpenVPN Access Server (OpenVPN-AS)
@@ -121,12 +121,13 @@ sudo $EDITOR /etc/auth-validator/api.ini
 
 See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v3/config/api.ini.inc) for configuration options.
 
-The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta`, `Duo`, `Auth0`, or `Cognito`):
+The MFA provider is selected with the `Provider` option in the `[General]` section (`Okta`, `Duo`, `Auth0`, `Cognito`, or `Keycloak`):
 
 - For **Okta**, configure the `[OktaAPI]` section (`Token`, and optionally `AllowedGroups`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`).
 - For **Duo**, configure the `[DuoAPI]` section (`Ikey`, `Skey`, and optionally `Timeout`).
 - For **Auth0**, configure the `[Auth0API]` section (`ClientId`, `ClientSecret`, and optionally `Realm`, `Audience`, `Scope`, `MFAPushMaxRetries`, `MFAPushDelaySeconds`). Auth0 uses the Resource Owner Password grant and, when MFA is required, TOTP or OOB push notification verification.
 - For **Cognito**, configure the `[CognitoAPI]` section (`ClientId`, `Region`, and optionally `ClientSecret`) and set `Url` to the user pool endpoint (`https://cognito-idp.<region>.amazonaws.com`). Cognito uses the `USER_PASSWORD_AUTH` flow and TOTP (`SOFTWARE_TOKEN_MFA`); push MFA is not supported.
+- For **Keycloak**, configure the `[KeycloakAPI]` section (`ClientId`, `Realm`, and optionally `ClientSecret`, `Scope`) and set `Url` to the Keycloak base URL (`https://keycloak.example.com`, optional `/auth` path prefix allowed). Keycloak uses the standard OIDC token endpoint direct access grant (`grant_type=password`) and sends the passcode as the `otp` form parameter. Enable Direct Access Grants on the client and configure the realm's Direct Grant flow to require OTP for MFA users. Confidential clients use `ClientSecret`; leave it empty for public clients. Push MFA is not supported. When `MFARequired` is `true`, the provider requires the returned access or ID token's `amr` claim to include `otp`; configure the Keycloak AMR protocol mapper for the client/client scope and ensure OTP authentication reports reference value `otp`, otherwise logins fail closed with `MFARequired`.
 
 Common options such as `Url`, `UsernameSuffix`, `AllowUntrustedUsers`, `MFARequired`, `TOTPFallbackToPush` and `PasscodeSeparator` are set in the `[General]` section.
 
@@ -195,7 +196,7 @@ auth-user-pass-verify /usr/bin/auth-validator via-env
 tmp-dir "/etc/openvpn/tmp"
 ```
 
-When `AllowUntrustedUsers` is `false` (the default), the client certificate `common_name` is used as the provider username in both `via-env` and `via-file` modes. Enable `AllowUntrustedUsers` only if client-supplied usernames should be trusted. The client IP from OpenVPN's `untrusted_ip` environment variable is forwarded to the provider in both modes (`X-Forwarded-For` for Okta, `ipaddr` for Duo, `auth0-forwarded-for` for Auth0).
+When `AllowUntrustedUsers` is `false` (the default), the client certificate `common_name` is used as the provider username in both `via-env` and `via-file` modes. Enable `AllowUntrustedUsers` only if client-supplied usernames should be trusted. The client IP from OpenVPN's `untrusted_ip` environment variable is forwarded to the provider in both modes (`X-Forwarded-For` for Okta and Keycloak, `ipaddr` for Duo, `auth0-forwarded-for` for Auth0).
 
 Please check the OpenVPN [manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-0/#options) for security considerations regarding this mode.
 
@@ -240,6 +241,9 @@ DATESTAMP_OKTA %{DAY} %{MONTH} %{MONTHDAY} %{TIME} %{YEAR}
   - [Cognito User Pools API - InitiateAuth](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_InitiateAuth.html)
   - [Cognito User Pools API - RespondToAuthChallenge](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_RespondToAuthChallenge.html)
   - [AWS SDK for Go v2 - Cognito Identity Provider](https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider)
+- Keycloak:
+  - [Keycloak - Securing applications and services with OpenID Connect](https://www.keycloak.org/securing-apps/oidc-layers)
+  - [Keycloak Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html)
 
 # Contact
 

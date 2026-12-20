@@ -5,12 +5,13 @@
 LogLevel: INFO
 
 ## MFA provider to use
-## Allowed values: Okta, Duo, Auth0, Cognito
+## Allowed values: Okta, Duo, Auth0, Cognito, Keycloak
 ## (Required)
 Provider: Okta
 
 ## The URL for your provider instance
 ## For Cognito, use the user pool endpoint (https://cognito-idp.<region>.amazonaws.com)
+## For Keycloak, use the Keycloak base URL (optional /auth prefix allowed)
 ## (Required)
 # Url: https://example.okta.com
 Url:
@@ -119,3 +120,30 @@ ClientSecret:
 ## (Required for Cognito)
 # Region: eu-west-1
 Region:
+
+[KeycloakAPI]
+## Keycloak OIDC client ID
+## (Required for Keycloak)
+# ClientId: openvpn
+ClientId:
+
+## Keycloak client secret (confidential client)
+## Leave empty for public clients
+## (Optional, default: "")
+# ClientSecret: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ClientSecret:
+
+## Keycloak realm
+## (Required for Keycloak)
+# Realm: openvpn
+Realm:
+
+## When General/MFARequired is true, Keycloak access or ID tokens must carry an
+## "amr" claim containing "otp". Enable the Keycloak AMR protocol mapper for the
+## client/client scope and map OTP authentication to reference value "otp", or
+## logins fail closed.
+
+## Optional OIDC scope
+## (Optional, default: "")
+# Scope: openid profile email
+Scope:
