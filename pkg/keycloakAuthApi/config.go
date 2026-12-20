@@ -14,11 +14,18 @@ import (
 	"errors"
 
 	"github.com/phuslu/log"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 	"gopkg.in/ini.v1"
 )
 
+func validOTPLength(length int) bool {
+	return length == authApi.DefaultPasscodeLength || length == 8
+}
+
 func (auth *KeycloakAuthApi) ParseConfig(cfg *ini.File) error {
-	auth.ProviderConfig = &ProviderApiConfig{}
+	auth.ProviderConfig = &ProviderApiConfig{
+		OTPLength: authApi.DefaultPasscodeLength,
+	}
 	if err := cfg.Section("KeycloakAPI").StrictMapTo(auth.ProviderConfig); err != nil {
 		log.Error().Msgf("Error parsing Keycloak section in ini file: %s", err)
 		return err
@@ -30,6 +37,10 @@ func (auth *KeycloakAuthApi) ParseConfig(cfg *ini.File) error {
 	if auth.ProviderConfig.Realm == "" {
 		log.Error().Msg("Missing Keycloak Realm parameter")
 		return errors.New("missing param Realm")
+	}
+	if !validOTPLength(auth.ProviderConfig.OTPLength) {
+		log.Error().Msgf("Invalid Keycloak OTPLength %d: must be 6 or 8", auth.ProviderConfig.OTPLength)
+		return errors.New("invalid param OTPLength: must be 6 or 8")
 	}
 	return nil
 }

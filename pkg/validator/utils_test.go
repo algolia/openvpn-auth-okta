@@ -17,10 +17,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/keycloakAuthApi"
 )
 
 type testParse struct {
 	testName         string
+	provider         string
+	otpLength        int
 	password         string
 	separator        string
 	expectedPassword string
@@ -31,6 +34,8 @@ func TestParsePassword(t *testing.T) {
 	tests := []testParse{
 		{
 			"TOTP - empty separator",
+			"",
+			0,
 			"toto0123456",
 			"",
 			"toto0",
@@ -38,6 +43,8 @@ func TestParsePassword(t *testing.T) {
 		},
 		{
 			"TOTP - non empty separator",
+			"",
+			0,
 			"toto0|123456",
 			"|",
 			"toto0",
@@ -45,6 +52,8 @@ func TestParsePassword(t *testing.T) {
 		},
 		{
 			"no TOTP - too short",
+			"",
+			0,
 			"toto12345",
 			"",
 			"toto12345",
@@ -52,6 +61,8 @@ func TestParsePassword(t *testing.T) {
 		},
 		{
 			"no TOTP - six digit password",
+			"",
+			0,
 			"123456",
 			"",
 			"123456",
@@ -59,6 +70,8 @@ func TestParsePassword(t *testing.T) {
 		},
 		{
 			"no TOTP - non empty separator",
+			"",
+			0,
 			"toto12345",
 			"|",
 			"toto12345",
@@ -66,15 +79,69 @@ func TestParsePassword(t *testing.T) {
 		},
 		{
 			"no TOTP - misplaced non empty separator",
+			"",
+			0,
 			"tot|o123456",
 			"|",
 			"tot|o123456",
+			"",
+		},
+		{
+			"Keycloak TOTP - eight digits - empty separator",
+			"Keycloak",
+			8,
+			"toto01234567",
+			"",
+			"toto",
+			"01234567",
+		},
+		{
+			"Keycloak TOTP - eight digits - non empty separator",
+			"Keycloak",
+			8,
+			"toto0|12345678",
+			"|",
+			"toto0",
+			"12345678",
+		},
+		{
+			"Keycloak TOTP - six digits - empty separator",
+			"Keycloak",
+			6,
+			"toto0123456",
+			"",
+			"toto0",
+			"123456",
+		},
+		{
+			"Keycloak no TOTP - six digits with eight digit policy",
+			"Keycloak",
+			8,
+			"toto123456",
+			"",
+			"toto123456",
+			"",
+		},
+		{
+			"Keycloak no TOTP - eight digit password",
+			"Keycloak",
+			8,
+			"12345678",
+			"",
+			"12345678",
 			"",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.testName, func(t *testing.T) {
 			v := New()
+			if test.provider == "Keycloak" {
+				kc := keycloakAuthApi.New()
+				kc.ApiConfig = v.api.GetApiConfig()
+				kc.ApiConfig.Provider = "Keycloak"
+				kc.ProviderConfig = &keycloakAuthApi.ProviderApiConfig{OTPLength: test.otpLength}
+				v.api = kc
+			}
 			v.api.GetApiConfig().PasscodeSeparator = test.separator
 			v.api.GetUserConfig().Password = test.password
 			v.parsePassword()

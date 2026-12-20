@@ -55,6 +55,14 @@ func rejectKeycloakRedirect(_ *http.Request, _ []*http.Request) error {
 	return errors.New("keycloak authentication refused redirect")
 }
 
+// GetOTPLength returns the configured Keycloak OTP digit count.
+func (auth *KeycloakAuthApi) GetOTPLength() int {
+	if auth.ProviderConfig == nil || auth.ProviderConfig.OTPLength == 0 {
+		return authApi.DefaultPasscodeLength
+	}
+	return auth.ProviderConfig.OTPLength
+}
+
 // Setup prepares the shared pinned HTTP client and the Keycloak token URL.
 func (auth *KeycloakAuthApi) Setup() error {
 	log.Trace().Msg("keycloakAuthApi.Setup()")
@@ -63,6 +71,9 @@ func (auth *KeycloakAuthApi) Setup() error {
 	}
 	if auth.ProviderConfig.Realm == "" {
 		return errors.New("missing param Realm")
+	}
+	if auth.ProviderConfig.OTPLength != 0 && !validOTPLength(auth.ProviderConfig.OTPLength) {
+		return errors.New("invalid param OTPLength: must be 6 or 8")
 	}
 
 	tokenURL, err := keycloakTokenURL(auth.ApiConfig.Url, auth.ProviderConfig.Realm)

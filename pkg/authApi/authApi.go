@@ -36,6 +36,12 @@ var (
 	ErrPreauthUnknownStatus = errors.New("unknown preauth status")
 )
 
+const (
+	// DefaultPasscodeLength is the number of digits extracted as a TOTP
+	// passcode for providers using 6-digit OTPs.
+	DefaultPasscodeLength = 6
+)
+
 // Contains the configuration for the authentication API connection
 // Those configuration options are read from api.ini
 type APIConfig struct {

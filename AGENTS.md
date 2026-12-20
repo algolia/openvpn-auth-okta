@@ -93,7 +93,7 @@ Default pinset paths include:
 
 `[CognitoAPI]` holds `ClientId` and `Region` (both required for Cognito) and optional `ClientSecret` (required only for confidential application clients).
 
-`[KeycloakAPI]` holds `ClientId` and `Realm` (both required for Keycloak) and optional `ClientSecret` (for confidential clients) and `Scope`. Keycloak `Url` is the base URL (optional path prefix such as `/auth` allowed) without query, fragment or user info.
+`[KeycloakAPI]` holds `ClientId` and `Realm` (both required for Keycloak) and optional `ClientSecret` (for confidential clients), `Scope`, and `OTPLength` (6 or 8, default 6). Keycloak `Url` is the base URL (optional path prefix such as `/auth` allowed) without query, fragment or user info.
 
 Validation rules that must remain enforced:
 
@@ -108,6 +108,7 @@ Validation rules that must remain enforced:
 - Cognito `ClientId` and `Region` are required.
 - Cognito `Url` must be an HTTPS origin without path, query, fragment or user info.
 - Keycloak `ClientId` and `Realm` are required.
+- Keycloak `OTPLength` must be 6 or 8 (default 6).
 - Keycloak `Url` must be HTTPS without query, fragment or user info; path prefix allowed.
 - `AllowedGroups` entries are comma-separated and trimmed.
 - Pinset lines are trimmed and comment/blank lines are ignored.
@@ -121,7 +122,7 @@ Validation rules that must remain enforced:
 5. Duo flow: `Check`, `Preauth`, then `allow`/`auth`/`deny`/`enroll` handling; `auth` uses passcode or push-capable devices sequentially with TOTP-to-push fallback when configured. Duo requests include `ipaddr` when `ClientIp` is set.
 6. Auth0 flow: Resource Owner Password grant via `go-auth0`; an `mfa_required` error supplies `mfa_token`, then OTP verification (`mfa-otp` grant) or OOB challenge/polling (`mfa-oob` grant) is used, with optional TOTP-to-push fallback. Setup creates the SDK client via the shared pinned `ApiInitPool` client (`WithClient`), and all Auth0 requests carry `auth0-forwarded-for` when `ClientIp` is set.
 7. Cognito flow: `InitiateAuth` with `USER_PASSWORD_AUTH`; `SOFTWARE_TOKEN_MFA` challenges are answered with `RespondToAuthChallenge` using the user's passcode, `SELECT_MFA_TYPE` selects `SOFTWARE_TOKEN_MFA` first, and `SECRET_HASH` is computed when `ClientSecret` is configured. Setup uses the AWS SDK for Go v2 client with the shared pinned `ApiInitPool` client, anonymous credentials, the configured HTTPS endpoint, and `NopRetryer` so authentication attempts are never retried automatically.
-8. Keycloak flow: standard Go HTTP POST to `/realms/<realm>/protocol/openid-connect/token` using the direct access grant (`grant_type=password`), optional `client_secret`/`scope`, and the user's passcode as the `otp` form parameter. Setup builds the token URL from the base `Url` plus `Realm` and uses the shared pinned `ApiInitPool` client with redirects refused. TOTP only; push is not supported. Keycloak returns the same `invalid_grant` response for unknown users, wrong passwords and missing/wrong OTP, so the client-visible error stays generic. When `MFARequired` is true, a supplied passcode alone is not proof of MFA (conditional OTP is ignored for users without an OTP credential); the provider requires the access or ID token's `amr` claim to contain `otp` and fails closed with `ErrMFARequired` otherwise.
+8. Keycloak flow: standard Go HTTP POST to `/realms/<realm>/protocol/openid-connect/token` using the direct access grant (`grant_type=password`), optional `client_secret`/`scope`, and the user's passcode as the `otp` form parameter. Setup builds the token URL from the base `Url` plus `Realm` and uses the shared pinned `ApiInitPool` client with redirects refused. TOTP only; push is not supported. `OTPLength` (6 or 8, default 6) controls how the validator splits the OpenVPN password into password and OTP. Keycloak returns the same `invalid_grant` response for unknown users, wrong passwords and missing/wrong OTP, so the client-visible error stays generic. When `MFARequired` is true, a supplied passcode alone is not proof of MFA (conditional OTP is ignored for users without an OTP credential); the provider requires the access or ID token's `amr` claim to contain `otp` and fails closed with `ErrMFARequired` otherwise.
 9. Results go to the OpenVPN control file in deferred mode (`"1"` valid, `"0"` invalid), or process exit status in script mode.
 
 Security and correctness invariants:
@@ -147,7 +148,7 @@ Security and correctness invariants:
 - Providers implement `authApi.AuthApi`: `Setup`, `ParseConfig`, `GetApiConfig`, `GetUserConfig`, `Auth`.
 - Auth0 uses `github.com/auth0/go-auth0` with `WithClient` (pinned transport), `WithNoRetries`, and client credentials; keep the SDK client on the shared pinned pool. Auth0 setup fetches `/.well-known/jwks.json` through the SDK for ID token validation.
 - Cognito uses `github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider` with the shared pinned `ApiInitPool` client, `aws.AnonymousCredentials{}`, `aws.NopRetryer{}`, and `BaseEndpoint` constrained to an HTTPS origin. Never log tokens, passwords, ClientSecret or computed SECRET_HASH values; user-not-found and invalid-credentials errors share the same client-visible message to avoid username enumeration.
-- Keycloak uses standard Go `net/http` (no gocloak SDK) against the OIDC token endpoint with the shared pinned `ApiInitPool` client, disabled redirects, and no automatic retries. Never log tokens, passwords, OTP codes, or ClientSecret; keep Keycloak `invalid_grant` responses generic to avoid username/MFA-stage enumeration. `MFARequired` verifies an `otp` value in the JWT `amr` claim (access or ID token); configure the Keycloak AMR protocol mapper and OTP reference value `otp` in deployments using it.
+- Keycloak uses standard Go `net/http` (no gocloak SDK) against the OIDC token endpoint with the shared pinned `ApiInitPool` client, disabled redirects, and no automatic retries. Never log tokens, passwords, OTP codes, or ClientSecret; keep Keycloak `invalid_grant` responses generic to avoid username/MFA-stage enumeration. Keep Keycloak OTP length configurable via `OTPLength` (6 or 8); other providers keep the shared 6-digit default. `MFARequired` verifies an `otp` value in the JWT `amr` claim (access or ID token); configure the Keycloak AMR protocol mapper and OTP reference value `otp` in deployments using it.
 - Use shared errors from `pkg/authApi` (`ErrPushFailed`, `ErrTOTPFailed`, `ErrMFAUnavailable`, `ErrMFARequired`, `ErrEnrollNeeded`, `ErrPreauthUnknownStatus`) where applicable; keep error strings lowercase and wrap underlying errors with `%w`.
 - Preserve the existing `[auth-validator:<session-uuid>]` log format and username attribution after `setLogUser`.
 - Run `gofmt`, `go vet ./...`, and `golangci-lint run ./...` before committing.

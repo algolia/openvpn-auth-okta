@@ -459,6 +459,12 @@ func TestKeycloakSetupFailsClosed(t *testing.T) {
 			wantErr:     "missing param Realm",
 		},
 		{
+			name:        "Invalid OTP length",
+			url:         keycloakHost,
+			providerCfg: &ProviderApiConfig{ClientId: clientID, Realm: realm, OTPLength: 7},
+			wantErr:     "invalid param OTPLength: must be 6 or 8",
+		},
+		{
 			name:        "HTTP URL rejected",
 			url:         "http://127.0.0.1:" + testTLSPort,
 			providerCfg: &ProviderApiConfig{ClientId: clientID, Realm: realm},
@@ -508,6 +514,9 @@ func TestKeycloakAccessors(t *testing.T) {
 	assert.False(t, a.GetApiConfig().AllowUntrustedUsers)
 	assert.False(t, a.GetApiConfig().MFARequired)
 	assert.False(t, a.GetApiConfig().TOTPFallbackToPush)
+	assert.Equal(t, authApi.DefaultPasscodeLength, a.GetOTPLength())
+	a.ProviderConfig = &ProviderApiConfig{OTPLength: 8}
+	assert.Equal(t, 8, a.GetOTPLength())
 }
 
 func TestKeycloakTokenOTPProof(t *testing.T) {

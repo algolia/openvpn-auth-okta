@@ -138,6 +138,11 @@ ClientSecret:
 # Realm: openvpn
 Realm:
 
+## Number of digits in Keycloak OTP codes
+## Allowed values: 6, 8
+## (Optional, default: 6)
+# OTPLength: 6
+
 ## When General/MFARequired is true, Keycloak access or ID tokens must carry an
 ## "amr" claim containing "otp". Enable the Keycloak AMR protocol mapper for the
 ## client/client scope and map OTP authentication to reference value "otp", or
