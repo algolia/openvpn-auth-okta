@@ -34,8 +34,7 @@ type otpLengthProvider interface {
 // Parse the password looking for an TOTP
 func (validator *OpenVPNValidator) parsePassword() {
 	log.Trace().Msg("validator.parsePassword()")
-	apiConfig := validator.api.GetApiConfig()
-	separator := apiConfig.PasscodeSeparator
+	separator := validator.api.GetApiConfig().PasscodeSeparator
 	passcodeLen := authApi.DefaultPasscodeLength
 	if provider, ok := validator.api.(otpLengthProvider); ok {
 		passcodeLen = provider.GetOTPLength()
