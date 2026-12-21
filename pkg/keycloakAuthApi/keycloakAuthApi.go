@@ -115,7 +115,7 @@ func jwtHasAMRValue(token, value string) bool {
 		values = []string{single}
 	}
 	for _, method := range values {
-		if strings.EqualFold(strings.TrimSpace(method), value) {
+		if method == value {
 			return true
 		}
 	}
