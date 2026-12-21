@@ -568,6 +568,8 @@ func TestKeycloakTokenOTPProof(t *testing.T) {
 	}
 	assert.True(t, jwtHasAMRValue(payload(`{"amr":["pwd","otp"]}`), "otp"))
 	assert.True(t, jwtHasAMRValue(payload(`{"amr":"otp"}`), "otp"))
+	assert.False(t, jwtHasAMRValue(payload(`{"amr":["OTP"]}`), "otp"))
+	assert.False(t, jwtHasAMRValue(payload(`{"amr":[" otp "]}`), "otp"))
 	assert.False(t, jwtHasAMRValue(payload(`{"amr":["pwd"]}`), "otp"))
 	assert.False(t, jwtHasAMRValue(payload(`{"amr":null}`), "otp"))
 	assert.False(t, jwtHasAMRValue(payload(`not-json`), "otp"))
