@@ -208,7 +208,7 @@ func TestKeycloakAuthLogin(t *testing.T) {
 			},
 		},
 		{
-			testName:    "Login success without MFA when MFA required",
+			testName:    "Login without MFA is rejected when MFA required",
 			mfaRequired: true,
 			requests: []keycloakRequest{
 				keycloakRequestFor(keycloakForm(nil, nil), http.StatusOK, "token_success.json"),
