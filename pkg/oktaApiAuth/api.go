@@ -50,32 +50,26 @@ func validateHTTPSURL(u *url.URL) error {
 var errRedirectNotAllowed = errors.New("redirects are not allowed")
 
 func checkPinnedCertificates(certs []*x509.Certificate, pins []string, host string) error {
-	checked := false
-	for _, cert := range certs {
-		if cert.IsCA {
-			continue
-		}
-		checked = true
-		// Compute public key base64 digest
-		derPubKey, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
-		if err != nil {
-			return err
-		}
-		pubKeySha := sha256.Sum256(derPubKey)
-		digest := base64.StdEncoding.EncodeToString(pubKeySha[:])
-
-		if !slices.Contains(pins, digest) {
-			log.Error().Msgf("Refusing to authenticate because host %s failed %s\n%s\n%s",
-				host,
-				"a TLS public key pinning check.",
-				"Update your \"pinset.cfg\" file or ",
-				"contact support@okta.com with this error message")
-			return errors.New("server pubkey does not match pinned keys")
-		}
-	}
-	if !checked {
+	if len(certs) == 0 || certs[0] == nil {
 		log.Error().Msgf("Refusing to authenticate because host %s has no certificate public key to pin", host)
 		return errors.New("no server certificate public key to pin")
+	}
+
+	// Pin the leaf certificate public key only.
+	derPubKey, err := x509.MarshalPKIXPublicKey(certs[0].PublicKey)
+	if err != nil {
+		return err
+	}
+	pubKeySha := sha256.Sum256(derPubKey)
+	digest := base64.StdEncoding.EncodeToString(pubKeySha[:])
+
+	if !slices.Contains(pins, digest) {
+		log.Error().Msgf("Refusing to authenticate because host %s failed %s\n%s\n%s",
+			host,
+			"a TLS public key pinning check.",
+			"Update your \"pinset.cfg\" file or ",
+			"contact support@okta.com with this error message")
+		return errors.New("server pubkey does not match pinned keys")
 	}
 	return nil
 }
