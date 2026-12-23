@@ -20,7 +20,7 @@ Guidance for coding agents working on the `v2` line of this repository.
 
 ## Build, test, and lint
 
-Requirements: Go `>= 1.26`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
+Requirements: Go `>= 1.27`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
 
 ```bash
 make plugin        # build build/libokta-auth-validator.so and build/openvpn-plugin-auth-okta.so

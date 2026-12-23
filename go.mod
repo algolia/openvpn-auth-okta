@@ -1,6 +1,6 @@
 module gopkg.in/algolia/openvpn-auth-okta.v2
 
-go 1.26.0
+go 1.27
 
 require (
 	github.com/go-playground/validator/v10 v10.30.6
