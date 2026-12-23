@@ -99,8 +99,15 @@ $(BUILDDIR)/cover-badge.out: $(BUILDDIR)/cover.out
 # You'll need to install golangci-lint and cppcheck
 # see https://github.com/danmar/cppcheck#packages
 # https://github.com/golangci/golangci-lint#install-golangci-lint
+ifeq ($(UNAME_S),Linux)
+LINT_TARGETS := golang-lint cpp-lint gcc-analyzer
+else
+# gcc is clang on macOS and does not support -fanalyzer
+LINT_TARGETS := golang-lint cpp-lint
+endif
+
 .PHONY: lint
-lint: golang-lint cpp-lint gcc-analyzer
+lint: $(LINT_TARGETS)
 
 .PHONY: golang-lint
 golang-lint:
