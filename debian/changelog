@@ -1,3 +1,36 @@
+openvpn-auth-okta (2.9.4) stable; urgency=medium
+
+  [ dependabot[bot] ]
+  * chore(deps): bump github.com/phuslu/log from 1.0.139 to 1.0.140
+
+  [ Jeremy JACQUE ]
+  * fix(validator): reject non-positive MFAPushDelaySeconds
+  * fix(validator): use plugin env control file on config failure
+  * fix(openvpn-plugin): fail control file on deferred worker errors
+  * fix(validator): align via-file loading with env mode
+  * fix(oktaApiAuth): bound and fix pin probe dial
+  * fix(oktaApiAuth): enforce key pins on API connections
+  * fix(validator): reject non-positive MFAPushMaxRetries
+  * fix(validator): trim whitespace from pinset entries
+  * fix(openvpn-plugin): do not override OpenVPN SIGCHLD handler
+  * fix(oktaApiAuth): fail closed when no certificate can be pinned
+  * fix(build): clean up cppcheck plugin lint
+  * build: add GCC analyzer lint target
+  * ci: run GCC analyzer in lint job
+  * docs: update README and add AGENTS.md
+  * fix(openvpn-plugin): harden deferred control file writes
+  * test(oktaApiAuth): cover API transport TLS pinning
+  * fix(oktaApiAuth): reject non-HTTPS API URLs
+  * fix(oktaApiAuth): reject API redirects
+  * fix(oktaApiAuth): pin only the TLS leaf certificate public key
+  * fix(build): run gcc-analyzer only on Linux
+  * build: require Go 1.27
+  * docs: sync README package availability list
+  * fix(ci): update golangci-lint to v2.16.0
+  * chore(dist): Update changelog for 2.9.4 release
+
+ -- Jeremy JACQUE <jeremy.jacque@algolia.com>  Wed, 23 Dec 2026 11:55:51 +0100
+
 openvpn-auth-okta (2.9.3) stable; urgency=medium
 
   [ dependabot[bot] ]
